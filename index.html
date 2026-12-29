@@ -24,6 +24,8 @@ h1{font-size:44px;color:#fff;text-shadow:0 3px 0 #3fa34d,0 6px 0 #24451f;transfo
 #list button{white-space:pre-line}
 #list p,#list input{grid-column:1/-1}
 input{-webkit-user-select:text;user-select:text;touch-action:auto;font-size:20px;padding:12px;border-radius:14px;border:2px solid #c29a5b;text-align:center;width:100%}
+#codes{position:absolute;right:10px;top:calc(8px + env(safe-area-inset-top,0px));padding:8px 10px;font-size:14px}
+h1{margin-top:30px}
 #list .wide{grid-column:1/-1}
 #list button:disabled{opacity:.5}
 @media (min-width:700px) and (min-height:600px){
@@ -37,7 +39,7 @@ input{-webkit-user-select:text;user-select:text;touch-action:auto;font-size:20px
 <canvas id="c" aria-label="Spielfeld"></canvas>
 <div id="pad"><div><button data-k="l" aria-label="Links">◀&#xFE0E;</button><button data-k="r" aria-label="Rechts">▶&#xFE0E;</button></div>
 <div><button data-k="m" aria-label="Magnet">🧲</button><button data-k="f" aria-label="Kanone">🥔</button><button data-k="d" aria-label="Ducken und benutzen">▼&#xFE0E;</button><button data-k="u" aria-label="Springen">▲&#xFE0E;</button></div></div>
-<div id="menu"><h1>🌼 Hüpfwiese 🌼</h1><p id="vor" style="background:#fff;padding:14px;border-radius:14px;margin:16px 0">⚠️ Diese Vorschau kann das Spiel nicht starten. Bitte öffne es in einem Browser wie Chrome oder Safari, am besten über den Spiel-Link.</p><p id="msg"></p><div id="list"></div></div>
+<div id="menu"><button id="codes">🎁 Codes</button><h1>🌼 Hüpfwiese 🌼</h1><p id="vor" style="background:#fff;padding:14px;border-radius:14px;margin:16px 0">⚠️ Diese Vorschau kann das Spiel nicht starten. Bitte öffne den Spiel-Link in einem Browser.</p><p id="msg"></p><div id="list"></div></div>
 <script>
 document.getElementById('vor')?.remove?.();
 const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d'),T=32;
@@ -110,7 +112,7 @@ function build(){
 const has0=a=>save.own[a]&&chars[save.char][2].includes(a);
 const over=(a,b,w,h,o)=>a<o.x+o.w&&a+w>o.x&&b<o.y+o.h&&b+h>o.y;
 const hit=(a,b,w,h,skip)=>S.find(o=>o!==skip&&over(a,b,w,h,o));
-const RANKS=['Bronze','Silber','Gold','Platin','Diamant','Smaragd','Rubin'];
+const RANKS=['Bronze','Silber','Gold','Platin','Diamant','Smaragd','Rubin','Meister','Großmeister','Champion','Legende','Unreal'];
 let race=null;
 const rankText=()=>RANKS[save.rank||0]+' '+(save.pct||0)+' %';
 let sim=false;
@@ -118,7 +120,7 @@ let sim=false;
 const getW=()=>({S,coins,foes,spikes,levers,keys_,plates,shots,marks,kinds,boom,end,lives,inv,cd,fire,p,prev});
 const setW=w=>({S,coins,foes,spikes,levers,keys_,plates,shots,marks,kinds,boom,end,lives,inv,cd,fire,p,prev}=w);
 // Fehlerquote und Bedenkzeit je Rang; Gold entspricht etwa einem normalen Spieler
-const SKILL=[[.14,150],[.11,115],[.08,90],[.06,70],[.04,50],[.025,34],[.012,20]];
+const SKILL=[[.14,150],[.11,115],[.08,90],[.06,70],[.04,50],[.025,34],[.012,20],[.009,16],[.006,13],[.004,10],[.002,7],[0,4]];
 function startRanked(){
   start(40+(Math.random()*11|0),0,1);
   const me=getW(),rk=race,own=save.own,[miss,think]=SKILL[save.rank||0];
@@ -199,9 +201,10 @@ function drawBots(){
   }
 }
 function rankEnd(n){
-  const diff=[30,24,18,12,8,-5,-10,-15,-20,-25][n-1];
+  const g=[30,24,18,12,8,-5,-10,-15,-20,-25][n-1],rr=save.rank||0;
+  const diff=Math.round(g*(g>0?1-rr*.07:1+rr*.08));
   let r=save.rank||0,v=Math.max(0,(save.pct||0)+diff),up='';
-  if(v>=100){if(r<6){r++;v=0;up=' Aufstieg zu '+RANKS[r]+'!'}else v=100}
+  if(v>=100){if(r<RANKS.length-1){r++;v=0;up=' Aufstieg zu '+RANKS[r]+'!'}else v=100}
   save.rank=r;save.pct=v;store();race=null;
   const msg='Platz '+n+' von 10 ('+(diff>0?'+':'')+diff+' %).'+up;
   if(n<=5)celebrate(msg);else menu(msg);
@@ -433,7 +436,22 @@ addEventListener('contextmenu',e=>e.preventDefault());
 let last=performance.now(),acc=0;
 function loop(t){acc+=Math.min(t-last,100);last=t;while(acc>=1000/60){step();acc-=1000/60}draw();requestAnimationFrame(loop)}
 // Gemeinsamer Speicher für Namen und Rangliste (nicht überall verfügbar)
+// Online-Speicher für die eigene Website (Firebase Realtime Database)
+const FIRE='https://huepfwiese-default-rtdb.europe-west1.firebasedatabase.app';
+function fireDb(){
+  let uid='';
+  try{uid=localStorage.getItem('hw3uid')||'';if(!uid){uid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);localStorage.setItem('hw3uid',uid)}}catch(e){uid=uid||Math.random().toString(36).slice(2,12)}
+  const call=async(path,opt)=>{const r=await fetch(FIRE+'/'+path,opt);if(!r.ok)throw new Error(r.status);return r.json()};
+  const doc=path=>{const names=path.startsWith('namen/');return{
+    get:async()=>{const v=await call(path+'.json');return{exists:v!==null,data:()=>names?{uid:v}:v}},
+    set:o=>call(path+'.json',{method:'PUT',body:JSON.stringify(names?o.uid:o)})}};
+  const collection=c=>({orderBy:()=>({limit:n=>({get:async()=>{
+    const v=await call(c+'.json?orderBy=%22m%22&limitToLast='+n)||{};
+    return{docs:Object.values(v).sort((a,b)=>b.m-a.m).map(d=>({data:()=>d}))}}})})});
+  return{db:{doc,collection},uid};
+}
 const net=(async()=>{try{
+  if(!window.claude)return fireDb();
   const get=Promise.all([window.claude.use('db'),window.claude.use('user')]);
   const [db,user]=await Promise.race([get,new Promise(r=>setTimeout(()=>r([]),8000))]);
   return db&&user?{db,uid:await user.id()}:null}catch(e){return null}})();
@@ -513,10 +531,13 @@ function tone(f,len,vol,type,end){
 }
 setInterval(()=>{
   const on=playing&&audio&&audio.state==='running';
-  if(mySrc&&(!on||save.music!==4)){mySrc.stop();mySrc=null}
+  if(save.music===5&&!codeSong())save.music=1;
+  const buf=save.music===4?myBuf:save.music===5?gorgii:null;
+  if(mySrc&&(!on||mySrc.buffer!==buf)){mySrc.stop();mySrc=null}
+  if(save.music===5&&!gorgii)loadSong();
   if(!on||!save.music)return;
-  if(save.music===4){
-    if(!mySrc&&myBuf){mySrc=audio.createBufferSource();mySrc.buffer=myBuf;mySrc.loop=true;mySrc.connect(audio.destination);mySrc.start()}
+  if(save.music>=4){
+    if(!mySrc&&buf){mySrc=audio.createBufferSource();mySrc.buffer=buf;mySrc.loop=true;mySrc.connect(audio.destination);mySrc.start()}
     return;
   }
   const n=beat++,i=n%32,up=star?1.5:1;
@@ -533,10 +554,33 @@ setInterval(()=>{
     const m=[392,0,0,494,0,587,0,0,523,0,494,0,440,0,0,0][i%16];if(m)tone(m*up*(i<16?1:1.125),.16,.05,'sawtooth');
   }
 },107);
-const SONGS=['aus','Wiese','Trap-Beat','Party','Eigene Datei'];
+const SONGS=['aus','Wiese','Trap-Beat','Party','Eigene Datei','König von HugoSMP'];
+// Code ByGorgii: der Song ist bis einschließlich 1. Januar 2027 freigeschaltet
+const codeOpen=()=>Date.now()<new Date(2027,0,2).getTime(),codeSong=()=>!!save.gorgii&&codeOpen();
+let gorgii=null,loading=false;
+// Der Song liegt als eigene Datei "lied.m4a" neben der index.html
+let songError=false;
+function loadSong(){
+  if(loading||!audio)return;loading=true;songError=false;
+  fetch('lied.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+    .then(d=>new Promise((ok,no)=>audio.decodeAudioData(d,ok,no))).then(b=>{gorgii=b})
+    .catch(()=>{songError=true;setTimeout(()=>{loading=false},10000)});
+}
+function codeScreen(info){
+  playing=false;screen(info||'Gib deinen Code ein');
+  const i=document.createElement('input');i.maxLength=20;i.placeholder='Code';i.setAttribute('aria-label','Code');$('list').append(i);
+  btn('Einlösen',()=>{
+    if(i.value.trim().toLowerCase()!=='bygorgii')return codeScreen('Diesen Code gibt es nicht.');
+    if(!codeOpen())return codeScreen('Dieser Code ist abgelaufen.');
+    unlock();save.gorgii=1;save.music=5;store();loadSong();
+    codeScreen('🎉 Freigeschaltet! „König von HugoSMP“ läuft bis zum 1. Januar in deinen Leveln.');
+  },1);
+  btn('Zurück',()=>save.name?menu('Wähle ein Level'):askName(),1);
+}
+$('codes').onclick=()=>codeScreen();
 function music(info){
   screen(info||'Welche Musik soll in den Leveln laufen?');
-  SONGS.forEach((name,i)=>btn(name+(save.music===i?' ✓':''),()=>{save.music=i;store();music(i===4&&!myBuf?'Wähle unten eine Musikdatei aus.':'')},1));
+  SONGS.forEach((name,i)=>(i<5||codeSong())&&btn(name+(save.music===i?' ✓':''),()=>{save.music=i;store();music(i===4&&!myBuf?'Wähle unten eine Musikdatei aus.':'')},1));
   const f=document.createElement('input');f.type='file';f.accept='audio/*';f.setAttribute('aria-label','Musikdatei wählen');
   f.onchange=async()=>{
     const file=f.files[0];if(!file)return;
