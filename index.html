@@ -95,7 +95,7 @@ function chunk(n,force){
 }
 function build(){
   S=[];coins=[];foes=[];spikes=[];levers=[];keys_=[];plates=[];shots=[];boom=[];marks=[];kinds=[];chunks=0;
-  rnd=seed(endless?1+(Math.random()*1e8|0):level*7919);
+  rnd=seed(endless?(mp&&mp.seed)||1+(Math.random()*1e8|0):level*7919);
   for(let i=0;i<9;i++)rnd();
   box(-1,-5,1,14,3);box(0,9,8,2,0);end=8;
   if(!endless&&!level){
@@ -210,7 +210,7 @@ function rankEnd(n){
   if(n<=5)celebrate(msg);else menu(msg);
 }
 function start(n,e,rk){race=rk?{t:0,bots:[],walls:[]}:null;level=e?0:n;endless=!!e;build();playing=true;$('menu').hidden=true;for(const [key,id] of [['f','cannon'],['m','magnet']])document.querySelector('[data-k='+key+']').style.display=has0(id)?'':'none';applySize()}
-function over_(text){save.best=Math.max(save.best,endless?p.x/T|0:0);store();menu(text);upload()}
+function over_(text){save.best=Math.max(save.best,endless?p.x/T|0:0);store();if(mp)mpOver();else menu(text);upload()}
 function hurt(fell){
   if(!sim&&star&&!fell)return;
   if(inv&&!fell)return;
@@ -378,6 +378,11 @@ function draw(){
   if(!endless){const a=(end+4)*T;R(a,5*T,5,4*T,'#fff');R(a+5,5*T,30,20,'#e4475b')}
   else{R(lava-vw,-oy,vw,vh,'#e8481c');for(let y=-oy;y<11*T;y+=24)dot(lava+Math.sin(y+Date.now()/200)*5,y,14,'#ff9a1f')}
   if(race&&race.bots)drawBots();
+  if(mp&&playing)for(const o of Object.values(mp.others)){
+    if(o.out||o.r!==mp.round)continue;
+    o.dx+=(o.x-o.dx)*.2;x.save();x.globalAlpha=.55;x.font='bold 12px sans-serif';x.fillStyle='#24351f';x.textAlign='center';x.fillText(o.n,o.dx+11,o.y-12);
+    x.translate(o.dx+11,o.y);x.scale(o.f,o.h/30);x.translate(-11,0);figure(o.c);x.restore();
+  }
   x.save();if(p.anim){x.beginPath();x.rect(p.x-20,-999,62,p.anim.top+999);x.clip()}x.translate(p.x+11,p.y-(won?Math.abs(Math.sin((Date.now()-won)/180))*40:0));x.scale(p.face,p.h/30);x.translate(-11,0);if(inv%10>4)x.globalAlpha=.35;figure(save.char);x.restore();
   if(star)for(let i=0;i<6;i++)dot(p.x+11+Math.cos(Date.now()/120+i)*22,p.y+p.h/2+Math.sin(Date.now()/120+i)*22,4,'hsl('+(i*60+Date.now()/4)+',90%,55%)');
   x.setTransform(d*s,0,0,d*s,0,0);x.fillStyle='#24351f';x.font='bold 17px sans-serif';
@@ -398,11 +403,12 @@ function draw(){
 function screen(msg){$('msg').textContent=msg;$('list').textContent='';$('menu').scrollTop=0}
 function btn(text,fn,wide,off){const b=document.createElement('button');b.textContent=text;b.onclick=fn;b.disabled=!!off;if(wide)b.className='wide';$('list').append(b);return b}
 function menu(msg){
+  mp=null;
   playing=false;$('menu').hidden=false;screen(msg);
   btn('🎓 Tutorial'+(save.open<2?' – neu hier? Starte hier!':''),()=>start(0),1);
   btn('🏆 Ranked: '+rankText(),startRanked,1);
   btn('🐾 Charaktere & Shops',team,1);
-  btn('🏅 Lava-Rangliste',board,1);
+  btn('👥 Multiplayer-Lava',()=>mpMenu(),1);
   btn('⚙️ Einstellungen',settings,1);
   btn('🎵 Musik: '+SONGS[save.music],music,1);
   btn('🌋 Die Unendliche Lava (Rekord '+save.best+' m)',()=>start(0,1),1);
@@ -455,10 +461,7 @@ const net=(async()=>{try{
   const get=Promise.all([window.claude.use('db'),window.claude.use('user')]);
   const [db,user]=await Promise.race([get,new Promise(r=>setTimeout(()=>r([]),8000))]);
   return db&&user?{db,uid:await user.id()}:null}catch(e){return null}})();
-async function upload(){
-  const n=await net;if(!n||!save.name||!save.online||!save.best)return;
-  try{await n.db.doc('lava/'+n.uid).set({name:save.name,m:save.best})}catch(e){}
-}
+function upload(){}
 // true = Name gehört jetzt dir, false = vergeben, null = Online-Speicher nicht erreichbar
 async function claim(name){
   const n=await net;if(!n)return null;
@@ -495,29 +498,10 @@ function settings(){
   btn('Zurück',()=>menu('Wähle ein Level'),1);
 }
 applySize();
-async function board(){
-  screen('🏅 Die Unendliche Lava');
-  const line=t=>{const q=document.createElement('p');q.textContent=t;$('list').append(q)};
-  line('Lade …');btn('Zurück',()=>menu('Wähle ein Level'),1);
-  const mark=$('list').firstChild,n=await net;
-  if(!n){mark.textContent='Die Online-Rangliste ist hier nicht verfügbar. Dein Rekord: '+save.best+' m';return}
-  try{await upload();const r=await n.db.collection('lava').orderBy('m','desc').limit(20).get();
-    if(!mark.isConnected)return;
-    mark.textContent=r.docs.length?r.docs.map((d,i)=>(i+1)+'. '+String(d.data().name).slice(0,12)+' – '+(Number(d.data().m)||0)+' m').join('\n'):'Noch keine Einträge. Sei die erste Person!';
-    mark.style.whiteSpace='pre-line';mark.style.fontWeight='bold';
-  }catch(e){mark.textContent='Die Rangliste konnte nicht geladen werden.'}
-}
 // Beim Schließen oder Wegwischen sofort speichern
 const keep=()=>{store();upload()};
 addEventListener('pagehide',keep);
 addEventListener('visibilitychange',()=>{if(document.hidden)keep()});
-// Rekord aus dem Online-Speicher zurückholen, falls das Gerät ihn vergessen hat
-net.then(async n=>{if(!n)return;try{
-  const q=await n.db.doc('lava/'+n.uid).get();if(!q.exists)return;
-  const d=q.data();if(d.m>save.best)save.best=d.m;
-  if(!save.name){save.name=d.name;save.online=1}
-  store();if(!playing)menu('Willkommen zurück, '+save.name+'!');
-}catch(e){}});
 // Name noch nicht online reserviert? Später erneut versuchen
 if(save.name&&!save.online)claim(save.name).then(ok=>{if(ok){save.online=1;store();upload()}else if(ok===false){save.name='';store();askName('Dein Name ist inzwischen vergeben. Wähle einen neuen.')}});
 // Hintergrundmusik
@@ -555,6 +539,7 @@ setInterval(()=>{
 const SONGS=['aus','Wiese','Trap-Beat','Party','Eigene Datei'];
 if(save.music>4)save.music=1;
 function codeScreen(info){
+  mp=null;
   playing=false;screen(info||'Gib deinen Code ein');
   const i=document.createElement('input');i.maxLength=20;i.placeholder='Code';i.setAttribute('aria-label','Code');$('list').append(i);
   btn('Einlösen',()=>{
@@ -577,6 +562,74 @@ function music(info){
   };
   $('list').append(f);
   btn('Zurück',()=>menu('Wähle ein Level'),1);
+}
+// ---- Multiplayer-Lava: Räume liegen in Firebase unter raeume/CODE ----
+var mp=null;
+async function fb(path,method,body){
+  const r=await fetch(FIRE+'/'+path+'.json',method?{method,body:JSON.stringify(body)}:undefined);
+  if(!r.ok)throw new Error(r.status);return r.json();
+}
+function mpMenu(info){
+  mp=null;screen(info||'👥 Multiplayer-Lava');
+  if(window.claude){$('msg').textContent='Multiplayer gibt es nur auf deiner eigenen Website.';btn('Zurück',()=>menu('Wähle ein Level'),1);return}
+  btn('➕ Raum erstellen',()=>enter(),1);
+  const i=document.createElement('input');i.maxLength=4;i.placeholder='Raumcode';i.setAttribute('aria-label','Raumcode');$('list').append(i);
+  btn('🚪 Beitreten',()=>{const c_=i.value.trim().toUpperCase();if(/^[A-Z]{4}$/.test(c_))enter(c_);else $('msg').textContent='Der Code hat 4 Buchstaben.'},1);
+  btn('Zurück',()=>menu('Wähle ein Level'),1);
+}
+async function enter(code){
+  $('msg').textContent='Verbinde …';unlock();
+  try{
+    const uid=(await net).uid;let d;
+    if(code){d=await fb('raeume/'+code);if(!d||!d.host)return mpMenu('Diesen Raum gibt es nicht.')}
+    else{
+      do{code=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*24|0]).join('')}while(await fb('raeume/'+code));
+      d={host:uid,round:0,seed:1};await fb('raeume/'+code,'PUT',d);
+    }
+    mp={code,uid,round:d.round,seed:d.seed,out:true,m:0,atk:0,others:{},seen:{},sig:''};
+    screen('Raum '+code);mpTick(mp);
+  }catch(e){mpMenu('Keine Verbindung. Sind die neuen Firebase-Regeln veröffentlicht?')}
+}
+async function mpTick(room){
+  if(mp!==room)return;
+  try{
+    const path='raeume/'+room.code;
+    if(playing){room.m=p.x/T|0;room.atk=room.m/100|0}
+    await fb(path+'/p/'+room.uid,'PUT',{n:save.name,c:save.char,r:room.round,out:room.out?1:0,m:room.m,a:room.atk,
+      x:playing?p.x|0:0,y:playing?p.y|0:0,f:playing?p.face:1,h:playing?p.h:30,t:{'.sv':'timestamp'}});
+    const d=await fb(path);if(mp!==room)return;
+    const all=d.p||{},now=all[room.uid].t;
+    const live=Object.entries(all).filter(([,o])=>now-o.t<7000);
+    for(const [id,o] of live){
+      if(id===room.uid)continue;
+      room.others[id]=Object.assign(o,{dx:room.others[id]?.dx??o.x});
+      // Alle 100 m schickt ein Spieler den anderen einen Lava-Schub
+      if(playing&&o.r===room.round&&o.a>(room.seen[id]||0)){lava+=3*T;shake=20;say('💨 Lava-Schub von '+o.n,p.x,p.y)}
+      room.seen[id]=o.a;
+    }
+    for(const id in room.others)if(!live.some(q=>q[0]===id))delete room.others[id];
+    if(d.round>room.round){ // Der Ersteller hat gestartet
+      room.round=d.round;room.seed=d.seed;room.seen={};room.count=true;playing=false;$('menu').hidden=false;
+      [3,2,1].forEach((n,i)=>setTimeout(()=>{if(mp===room)screen('Los in '+n+' …')},i*1000));
+      setTimeout(()=>{if(mp!==room)return;room.count=false;room.out=false;room.m=room.atk=0;start(0,1)},3000);
+    }else if(!playing&&!room.count)lobby(room,d,live);
+  }catch(e){if(!playing)$('msg').textContent='Verbindung unterbrochen …'}
+  setTimeout(()=>mpTick(room),playing?250:900);
+}
+function lobby(room,d,live){
+  const inRound=live.filter(([,o])=>o.r===d.round&&d.round),running=inRound.some(([,o])=>!o.out);
+  const host=live.some(q=>q[0]===d.host)?d.host:live.map(q=>q[0]).sort()[0];
+  const list=(inRound.length?inRound.sort((a,b)=>b[1].m-a[1].m):live).map(([id,o],i)=>(inRound.length?(i===0&&!running?'👑 ':(i+1)+'. '):'• ')+o.n+(inRound.length?' – '+o.m+' m'+(o.out?' 🔥':' 🏃'):id===host?' (Chef)':''));
+  const sig=list.join()+running+host;if(sig===room.sig)return;room.sig=sig;
+  screen('Raumcode: '+room.code+(running?' – Runde läuft':''));
+  for(const t of list){const q=document.createElement('p');q.textContent=t;$('list').append(q)}
+  if(host===room.uid&&!running)btn('▶ Los geht’s!',()=>fb('raeume/'+room.code,'PATCH',{round:d.round+1,seed:1+(Math.random()*1e8|0)}),1);
+  else if(!running){const q=document.createElement('p');q.textContent='Warte, bis der Chef startet …';$('list').append(q)}
+  btn('Raum verlassen',()=>{fb('raeume/'+room.code+'/p/'+room.uid,'DELETE').catch(()=>{});menu('Wähle ein Level')},1);
+}
+function mpOver(){
+  mp.out=true;mp.m=p.x/T|0;mp.sig='';playing=false;$('menu').hidden=false;
+  screen('🔥 Du bist raus nach '+mp.m+' m. Warte auf die anderen …');
 }
 if(save.name)menu('Hallo '+save.name+'! Wähle ein Level');else askName();
 requestAnimationFrame(loop);
