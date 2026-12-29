@@ -537,7 +537,7 @@ setInterval(()=>{
   if(save.music===5&&!gorgii)loadSong();
   if(!on||!save.music)return;
   if(save.music>=4){
-    if(!mySrc&&buf){mySrc=audio.createBufferSource();mySrc.buffer=buf;mySrc.loop=true;mySrc.connect(audio.destination);mySrc.start()}
+    if(!mySrc&&buf){mySrc=audio.createBufferSource();mySrc.buffer=buf;mySrc.loop=true;const from=save.music===5?10:0;mySrc.loopStart=from;mySrc.loopEnd=buf.duration;mySrc.connect(audio.destination);mySrc.start(0,from)}
     return;
   }
   const n=beat++,i=n%32,up=star?1.5:1;
