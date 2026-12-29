@@ -559,11 +559,16 @@ const SONGS=['aus','Wiese','Trap-Beat','Party','Eigene Datei','König von HugoSM
 const codeOpen=()=>Date.now()<new Date(2027,0,2).getTime(),codeSong=()=>!!save.gorgii&&codeOpen();
 let gorgii=null,loading=false;
 // Der Song liegt als eigene Datei "lied.m4a" neben der index.html
-let songError=false;
+let songError=false,songBytes=null;
+// Schon beim Öffnen der Seite herunterladen und beim ersten Antippen vorbereiten
+function getSong(){
+  return songBytes||(songBytes=fetch('lied.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(e=>{songBytes=null;throw e}));
+}
+if(codeSong())getSong().catch(()=>{});
+for(const n of ['touchend','click','keydown'])addEventListener(n,()=>{if(codeSong()&&!gorgii)loadSong()});
 function loadSong(){
   if(loading||!audio)return;loading=true;songError=false;
-  fetch('lied.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
-    .then(d=>new Promise((ok,no)=>audio.decodeAudioData(d,ok,no))).then(b=>{gorgii=b})
+  getSong().then(d=>new Promise((ok,no)=>audio.decodeAudioData(d.slice(0),ok,no))).then(b=>{gorgii=b})
     .catch(()=>{songError=true;setTimeout(()=>{loading=false},10000)});
 }
 function codeScreen(info){
