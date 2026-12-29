@@ -46,8 +46,8 @@ const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d'),T=32;
 const abil={jump:['Doppelsprung (alle 10 s)',120],speed:['Flinke Pfoten',100],magnet:['Münzmagnet (8 s, alle 30 s)',90],heart:['Extraherz',180],cannon:['Kartoffelkanone 🥔',200],rapid:['Schnellfeuer (nur mit Kanone)',120],high:['Riesensprung',110],glide:['Seerosen-Schweben (▲ halten)',130]};
 const chars=[['Hase',0,['jump','speed']],['Kuh',3,['heart','magnet']],['Kartoffel',6,['cannon','rapid']],['Frosch',9,['high','glide']]];
 let save={size:1,name:'',stars:{},music:1,open:1,money:0,gems:0,got:{},own:{},chars:{0:1},char:0,best:0};
-try{const v=JSON.parse(localStorage.getItem('hw3'));if(v)save={...save,...v};else{save.open=+localStorage.getItem('open')||1;save.gems=(JSON.parse(localStorage.getItem('save'))||{}).gems||0}}catch(e){}
-const store=()=>{try{localStorage.setItem('hw3',JSON.stringify(save))}catch(e){}};
+try{const v=JSON.parse(localStorage.getItem('hw4'));if(v)save={...save,...v};}catch(e){}
+const store=()=>{try{localStorage.setItem('hw4',JSON.stringify(save))}catch(e){}};
 let kinds,keys_,plates,S,coins,foes,spikes,levers,shots,marks,p,level=1,endless=false,playing=false,lives,inv,cd,fire,lava,end,chunks,rnd,prev={};
 const k={l:0,r:0,u:0,d:0,f:0,m:0};
 let boom=[],mag=0,magCd=0;
@@ -440,7 +440,7 @@ function loop(t){acc+=Math.min(t-last,100);last=t;while(acc>=1000/60){step();acc
 const FIRE='https://huepfwiese-default-rtdb.europe-west1.firebasedatabase.app';
 function fireDb(){
   let uid='';
-  try{uid=localStorage.getItem('hw3uid')||'';if(!uid){uid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);localStorage.setItem('hw3uid',uid)}}catch(e){uid=uid||Math.random().toString(36).slice(2,12)}
+  try{uid=localStorage.getItem('hw4uid')||'';if(!uid){uid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);localStorage.setItem('hw4uid',uid)}}catch(e){uid=uid||Math.random().toString(36).slice(2,12)}
   const call=async(path,opt)=>{const r=await fetch(FIRE+'/'+path,opt);if(!r.ok)throw new Error(r.status);return r.json()};
   const doc=path=>{const names=path.startsWith('namen/');return{
     get:async()=>{const v=await call(path+'.json');return{exists:v!==null,data:()=>names?{uid:v}:v}},
