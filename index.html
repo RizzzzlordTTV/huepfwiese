@@ -655,11 +655,13 @@ function tone(f,len,vol,type,end){
 }
 setInterval(()=>{
   const on=playing&&audio&&audio.state==='running';
-  const buf=save.music===4?myBuf:null;
+  if(save.music===5&&!codeOk())save.music=1;
+  const buf=save.music===4?myBuf:save.music===5?codeBuf:null;
+  if(save.music===5&&!codeBuf)loadSong();
   if(mySrc&&(!on||mySrc.buffer!==buf)){mySrc.stop();mySrc=null}
   if(!on||!save.music)return;
-  if(save.music===4){
-    if(!mySrc&&buf){mySrc=audio.createBufferSource();mySrc.buffer=buf;mySrc.loop=true;mySrc.connect(musicOut());mySrc.start()}
+  if(save.music>=4){
+    if(!mySrc&&buf){mySrc=audio.createBufferSource();mySrc.buffer=buf;mySrc.loop=true;const from=save.music===5?10:0;mySrc.loopStart=from;mySrc.loopEnd=buf.duration;mySrc.connect(musicOut());mySrc.start(0,from)}
     return;
   }
   const n=beat++,i=n%32,up=star?1.5:1;
@@ -676,21 +678,35 @@ setInterval(()=>{
     const m=[392,0,0,494,0,587,0,0,523,0,494,0,440,0,0,0][i%16];if(m)tone(m*up*(i<16?1:1.125),.16,.05,'sawtooth');
   }
 },107);
-const SONGS=['aus','Wiese','Trap-Beat','Party','Eigene Datei'];
-if(save.music>4)save.music=1;
+const SONGS=['aus','Wiese','Trap-Beat','Party','Eigene Datei','König von HugoSMP'];
+if(save.music>5)save.music=1;
+// Code ByGorgii: Song bis einschließlich 1. Januar 2027, Datei "lied.m4a" neben der index.html
+const codeOk=()=>save.code&&new Date()<new Date(2027,0,2);
+let codeBuf=null,bytes=null,busy=false,songFail=false;
+function getSong(){return bytes||(bytes=fetch('lied.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(e=>{bytes=null;throw e}))}
+function loadSong(){
+  if(busy||!audio||codeBuf)return;busy=true;songFail=false;
+  getSong().then(d=>new Promise((ok,no)=>audio.decodeAudioData(d.slice(0),ok,no))).then(b=>{codeBuf=b})
+    .catch(()=>{songFail=true;setTimeout(()=>{busy=false},5000)});
+}
+if(codeOk())getSong().catch(()=>{});
+for(const n of ['touchend','click','keydown'])addEventListener(n,()=>{if(codeOk())loadSong()});
 function codeScreen(info){
   mp=null;
   playing=false;screen(info||'Gib deinen Code ein');
   const i=document.createElement('input');i.maxLength=20;i.placeholder='Code';i.setAttribute('aria-label','Code');$('list').append(i);
   btn('Einlösen',()=>{
-    codeScreen('Diesen Code gibt es nicht.');
+    if(i.value.trim().toLowerCase()!=='bygorgii')return codeScreen('Diesen Code gibt es nicht.');
+    if(new Date()>=new Date(2027,0,2))return codeScreen('Dieser Code ist abgelaufen.');
+    save.code=1;save.music=5;store();unlock();loadSong();
+    codeScreen('🎉 Freigeschaltet! „König von HugoSMP“ läuft bis zum 1. Januar in deinen Leveln.');
   },1);
   btn('Zurück',()=>save.name?menu('Wähle ein Level'):askName(),1);
 }
 $('codes').onclick=()=>codeScreen();
 function music(info){
   screen(info||'Welche Musik soll in den Leveln laufen?');
-  SONGS.forEach((name,i)=>btn(name+(save.music===i?' ✓':''),()=>{save.music=i;store();music(i===4&&!myBuf?'Wähle unten eine Musikdatei aus.':'')},1));
+  SONGS.forEach((name,i)=>(i<5||codeOk())&&btn(name+(save.music===i?' ✓':''),()=>{save.music=i;store();music(i===4&&!myBuf?'Wähle unten eine Musikdatei aus.':'')},1));
   const f=document.createElement('input');f.type='file';f.accept='audio/*';f.setAttribute('aria-label','Musikdatei wählen');
   f.onchange=async()=>{
     const file=f.files[0];if(!file)return;
