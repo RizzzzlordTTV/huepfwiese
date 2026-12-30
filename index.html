@@ -82,11 +82,12 @@ function bossStep(){
   const q=boss,rage=q.hp<=q.max/2;q.t--;if(q.flash)q.flash--;
   if(q.dive)q.dive--;
   const low=q.dive>30&&q.dive<150;
-  q.x+=(p.x+(low?85:115+Math.sin(q.t/40)*55)-q.x)*.05;q.y+=((low?9*T-60:40+Math.sin(q.t/25)*14)-q.y)*.08;
+  q.x+=(p.x+(low?85:115+Math.sin(q.t/40)*55)-q.x)*.05;q.y+=((low?9*T-85:40+Math.sin(q.t/25)*14)-q.y)*.08;
   const hitBoss=(dmg)=>{q.hp-=dmg;q.flash=20;shake=14;boomSound()};
   for(const s of shots)if(s.t>0&&Math.hypot(s.x-q.x,s.y-q.y)<38){s.t=0;hitBoss(.5)}
   if(!q.flash&&over(p.x,p.y,p.w,p.h,{x:q.x-30,y:q.y-32,w:60,h:64})){
-    if(p.vy>0&&p.y+p.h<q.y){p.vy=-12;q.dive=0;hitBoss(1)}else{hurt();if(!playing)return}
+    // Sein Körper tut nicht weh: man kann immer unter ihm durch, nur ein Kopfsprung trifft
+    if(p.vy>-2&&p.y+p.h<q.y){p.vy=-12;q.dive=0;hitBoss(1)}
   }
   if(--q.cd<=0&&!q.dive){
     q.cd=Math.max(40,(rage?70:100)-q.n*8);const a=q.k++%3;
@@ -425,7 +426,6 @@ function backdrop(vw,vh,cam){
   const th=endless?3:(level-1)/10%3|0,C=[['#4aa8ee','#cdefff','#8fb8d8','#8fce6e'],['#5b4b9a','#ffb67a','#8a5a8c','#6f9a5a'],['#0d1638','#3b4f86','#27335c','#2f5a4a'],['#3a0d18','#ff8a3c','#7a2a2a','#4a1c1c']][th];
   const g=x.createLinearGradient?.(0,0,0,vh);if(g){g.addColorStop(0,C[0]);g.addColorStop(1,C[1])}R(0,0,vw,vh,g||C[0]);
   if(th===2)for(let i=0;i<40;i++)R((i*97)%vw,(i*53)%(vh*.6),2,2,'#fff');
-  dot(vw-60,70,26,th===2?'#eef2ff':'#ffe27a');
   for(let i=0;i<6;i++){const a=((i*170-cam*.1)%(vw+200)+vw+200)%(vw+200)-100,y=50+(i%3)*34;for(const [dx,r] of [[0,15],[18,21],[38,14]])dot(a+dx,y,r,'rgba(255,255,255,'+(th?.18:.8)+')')}
   for(const [sp,h,col] of [[.2,190,C[2]],[.45,110,C[3]]]){x.fillStyle=col;x.beginPath();x.moveTo(0,vh);
     for(let a=0;a<=vw+20;a+=20){const q=(a+cam*sp)/90;x.lineTo(a,vh-h+Math.sin(q)*30+Math.sin(q*2.3)*14)}x.lineTo(vw+20,vh);x.fill()}
