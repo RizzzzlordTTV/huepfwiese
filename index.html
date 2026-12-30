@@ -466,7 +466,8 @@ function offers(){
   return out;
 }
 function preview(id){
-  const sk=ITEMS[id],v=document.createElement('canvas');v.width=120;v.height=100;v.style.cssText='width:60px;height:50px;vertical-align:middle;margin-right:8px';
+  const sk=ITEMS[id],v=document.createElement('canvas');v.width=120;v.height=100;// feste Größe: die Regel für die Spielfläche würde das Bild sonst strecken
+  v.style.cssText='flex:none;width:60px;height:50px;min-height:50px;max-width:none;align-self:center;margin-right:8px';
   const g=v.getContext?.('2d');if(!g)return v;const main=x;x=g;g.setTransform(2,0,0,2,0,0);
   if(sk.slot==='cannon'){for(let i=0;i<3;i++)dot(16+i*14,26,5+i*2,sk.col==='rainbow'?'hsl('+i*110+',90%,55%)':sk.col)}
   else{x.translate(18,16);if(sk.slot==='foe'){R(0,4,24,20,sk.col);dot(7,12,4,'#fff');dot(17,12,4,'#fff');dot(7,13,2,'#000');dot(17,13,2,'#000');if(sk.hat){x.translate(1,4);hat(sk.hat)}}else figure(+sk.slot[1],id)}
