@@ -680,10 +680,10 @@ async function mpTick(room){
     }
     for(const id in room.others)if(!live.some(q=>q[0]===id))delete room.others[id];
     if(d.round>room.round){ // Der Ersteller hat gestartet
-      room.round=d.round;room.seed=d.seed;room.seen={};room.had=room.win=false;room.count=true;playing=false;$('menu').hidden=false;
+      room.round=d.round;room.seed=d.seed;room.seen={};room.had=room.win=false;room.count=true;room.inviting=false;playing=false;$('menu').hidden=false;
       [3,2,1].forEach((n,i)=>setTimeout(()=>{if(mp===room)screen('Los in '+n+' …')},i*1000));
       setTimeout(()=>{if(mp!==room)return;room.count=false;room.out=false;room.m=room.atk=0;start(0,1)},3000);
-    }else if(!playing&&!room.count)lobby(room,d,live);
+    }else if(!playing&&!room.count&&!room.inviting)lobby(room,d,live);
   }catch(e){if(!playing)$('msg').textContent='Verbindung unterbrochen …'}
   setTimeout(()=>mpTick(room),playing?250:900);
 }
@@ -696,43 +696,84 @@ function lobby(room,d,live){
   for(const t of list){const q=document.createElement('p');q.textContent=t;$('list').append(q)}
   if(host===room.uid&&!running)btn('▶ Los geht’s!',()=>fb('raeume/'+room.code,'PATCH',{round:d.round+1,seed:1+(Math.random()*1e8|0)}),1);
   else if(!running){const q=document.createElement('p');q.textContent='Warte, bis der Chef startet …';$('list').append(q)}
+  if(d.host===room.uid)btn('📨 Freunde einladen',()=>inviteList(room),1);
   btn('Raum verlassen',()=>{fb('raeume/'+room.code+'/p/'+room.uid,'DELETE').catch(()=>{});menu('Wähle ein Level')},1);
 }
 function mpOver(){
   mp.out=true;mp.m=p.x/T|0;mp.sig='';playing=false;$('menu').hidden=false;
   screen('🔥 Du bist raus nach '+mp.m+' m. Warte auf die anderen …');
 }
-// ---- Freunde: Liste auf dem Gerät, Online-Status unter raeume/u_<uid> ----
+// ---- Freunde: Anfragen r_<uid>, Freunde f_<uid>, Einladungen i_<uid>, Status u_<uid> ----
+const me_=async()=>(await net).uid;
 async function beat_(){
   if(window.claude||!save.name||document.hidden)return null;
-  try{const uid=(await net).uid;return await fb('raeume/u_'+uid,'PUT',{n:save.name,room:mp?mp.code:'',t:{'.sv':'timestamp'}})}catch(e){return null}
+  try{return await fb('raeume/u_'+await me_(),'PUT',{n:save.name,t:{'.sv':'timestamp'}})}catch(e){return null}
 }
 setInterval(beat_,20000);setTimeout(beat_,2000);
+const row=(box,text,fn)=>{const el=document.createElement(fn?'button':'p');el.textContent=text;if(fn)el.onclick=fn;box.append(el)};
+function panel(title){
+  screen(title);const box=document.createElement('div');box.style.cssText='grid-column:1/-1;display:grid;gap:10px';$('list').append(box);return box;
+}
 async function friends(info){
-  screen(info||'👫 Freunde');const view=$('list');
-  if(window.claude){$('msg').textContent='Freunde gibt es nur auf deiner eigenen Website.';btn('Zurück',()=>menu('Wähle ein Level'),1);return}
-  const i=document.createElement('input');i.maxLength=12;i.placeholder='Name deines Freundes';i.setAttribute('aria-label','Name deines Freundes');view.append(i);
-  btn('➕ Hinzufügen',async()=>{
+  if(window.claude){screen('Freunde gibt es nur auf deiner eigenen Website.');btn('Zurück',()=>menu('Wähle ein Level'),1);return}
+  const box=panel(info||'👫 Freunde');
+  const i=document.createElement('input');i.maxLength=12;i.placeholder='Spielername';i.setAttribute('aria-label','Spielername');$('list').insertBefore(i,box);
+  btn('➕ Anfrage senden',async()=>{
     const n=i.value.trim();
-    if(!/^[A-Za-z0-9_]{3,12}$/.test(n)||n.toLowerCase()===save.name.toLowerCase())return friends('Gib den Namen eines Freundes ein.');
+    if(!/^[A-Za-z0-9_]{3,12}$/.test(n)||n.toLowerCase()===save.name.toLowerCase())return friends('Gib den Namen eines Spielers ein.');
     try{const uid=await fb('namen/'+n.toLowerCase());
       if(!uid)return friends('Den Spieler „'+n+'“ gibt es nicht.');
-      save.friends=(save.friends||[]).filter(f=>f.uid!==uid).concat({n,uid});store();friends(n+' ist jetzt in deiner Liste.')}
+      await fb('raeume/r_'+uid+'/'+await me_(),'PUT',{n:save.name});friends('Anfrage an '+n+' gesendet.')}
     catch(e){friends('Keine Verbindung.')}
   },1);
-  btn('🔄 Aktualisieren',()=>friends(),1);
-  const box=document.createElement('div');box.style.cssText='grid-column:1/-1;display:grid;gap:10px';view.append(box);
-  btn('Zurück',()=>menu('Wähle ein Level'),1);
-  const mine=await beat_();
-  for(const f of save.friends||[]){
-    let s=null,l=null;try{s=await fb('raeume/u_'+f.uid);l=await fb('lava/'+f.uid)}catch(e){}
-    if(!box.isConnected)return;
-    const on=s&&mine&&mine.t-s.t<45000,add=(text,fn)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;box.append(b)};
-    const q=document.createElement('p');q.textContent=(on?'🟢 ':'⚪ ')+f.n+' – Lava-Rekord: '+(Number(l?.m)||0)+' m';box.append(q);
-    if(on&&s.room)add('🚪 '+f.n+' beitreten',()=>enter(s.room));
-    add('✖ '+f.n+' entfernen',()=>{save.friends=save.friends.filter(o=>o.uid!==f.uid);store();friends()});
-  }
+  $('list').insertBefore($('list').lastChild,box);
+  btn('🔄 Aktualisieren',()=>friends(),1);btn('Zurück',()=>menu('Wähle ein Level'),1);
+  try{
+    const uid=await me_(),mine=await beat_(),asks=await fb('raeume/r_'+uid)||{},list=await fb('raeume/f_'+uid)||{};
+    for(const [id,a] of Object.entries(asks)){
+      if(!box.isConnected)return;
+      row(box,'✅ Anfrage von '+a.n+' annehmen',async()=>{
+        await fb('raeume/f_'+uid+'/'+id,'PUT',{n:a.n});await fb('raeume/f_'+id+'/'+uid,'PUT',{n:save.name});
+        await fb('raeume/r_'+uid+'/'+id,'DELETE');friends('Du bist jetzt mit '+a.n+' befreundet.')});
+      row(box,'✖ '+a.n+' ablehnen',async()=>{await fb('raeume/r_'+uid+'/'+id,'DELETE');friends()});
+    }
+    for(const [id,f] of Object.entries(list)){
+      const u=await fb('raeume/u_'+id),l=await fb('lava/'+id);if(!box.isConnected)return;
+      const on=u&&mine&&mine.t-u.t<45000;
+      row(box,(on?'🟢 ':'⚪ ')+f.n+' – Lava-Rekord: '+(Number(l?.m)||0)+' m');
+      row(box,'Freund '+f.n+' entfernen',async()=>{await fb('raeume/f_'+uid+'/'+id,'DELETE');await fb('raeume/f_'+id+'/'+uid,'DELETE');friends()});
+    }
+  }catch(e){if(box.isConnected)row(box,'Keine Verbindung.')}
 }
+async function invite(room,id,name){
+  try{await fb('raeume/i_'+id,'PUT',{n:save.name,room:room.code,t:{'.sv':'timestamp'}});if(mp===room)say_('Einladung an '+name+' gesendet.')}catch(e){say_('Einladung fehlgeschlagen.')}
+}
+const say_=t=>{$('msg').textContent=t};
+async function inviteList(room){
+  room.inviting=true;const box=panel('📨 Freunde einladen');
+  btn('Zurück zum Raum',()=>{room.inviting=false;room.sig='';$('list').textContent=''},1);
+  const uid=await me_(),mine=await beat_(),list=await fb('raeume/f_'+uid)||{};let any=false;
+  for(const [id,f] of Object.entries(list)){
+    const u=await fb('raeume/u_'+id);if(!box.isConnected)return;
+    if(u&&mine&&mine.t-u.t<45000){any=true;row(box,'📨 '+f.n+' einladen',()=>invite(room,id,f.n))}
+  }
+  if(!any&&box.isConnected)row(box,'Gerade ist kein Freund online.');
+}
+// Einladungen erscheinen oben als Hinweis, solange man nicht spielt
+const note=document.createElement('div');
+note.style.cssText='position:fixed;left:8px;right:8px;top:calc(60px + env(safe-area-inset-top,0px));z-index:5;display:none;gap:8px;padding:12px;border-radius:16px;background:#fff8e6;box-shadow:0 4px 0 #c29a5b;text-align:center';
+document.body?.append?.(note);
+setInterval(async()=>{
+  if(window.claude||!save.name||playing||mp||document.hidden)return;
+  try{const uid=await me_(),q=await fb('raeume/i_'+uid),mine=q&&await beat_();
+    if(!q||!mine||mine.t-q.t>120000||playing||mp){note.style.display='none';return}
+    if(note.style.display==='grid')return;
+    note.textContent='';note.style.display='grid';
+    const done=()=>{note.style.display='none';return fb('raeume/i_'+uid,'DELETE').catch(()=>{})};
+    row(note,'📨 '+q.n+' lädt dich ein!');
+    row(note,'▶ Annehmen',async()=>{await done();enter(q.room)});row(note,'Ablehnen',done);
+  }catch(e){}
+},4000);
 if(save.name)menu('Hallo '+save.name+'! Wähle ein Level');else askName();
 requestAnimationFrame(loop);
 </script></body></html>
