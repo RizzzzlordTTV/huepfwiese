@@ -445,6 +445,7 @@ function menu(msg){
   btn('🐾 Charaktere & Shops',team,1);
   btn('👥 Multiplayer-Lava',()=>mpMenu(),1);
   btn('🏅 Lava-Rangliste',board,1);
+  btn('👫 Freunde',()=>friends(),1);
   btn('⚙️ Einstellungen',settings,1);
   btn('🎵 Musik: '+SONGS[save.music],music,1);
   btn('🌋 Die Unendliche Lava (Rekord '+save.best+' m)',()=>start(0,1),1);
@@ -700,6 +701,37 @@ function lobby(room,d,live){
 function mpOver(){
   mp.out=true;mp.m=p.x/T|0;mp.sig='';playing=false;$('menu').hidden=false;
   screen('🔥 Du bist raus nach '+mp.m+' m. Warte auf die anderen …');
+}
+// ---- Freunde: Liste auf dem Gerät, Online-Status unter raeume/u_<uid> ----
+async function beat_(){
+  if(window.claude||!save.name||document.hidden)return null;
+  try{const uid=(await net).uid;return await fb('raeume/u_'+uid,'PUT',{n:save.name,room:mp?mp.code:'',t:{'.sv':'timestamp'}})}catch(e){return null}
+}
+setInterval(beat_,20000);setTimeout(beat_,2000);
+async function friends(info){
+  screen(info||'👫 Freunde');const view=$('list');
+  if(window.claude){$('msg').textContent='Freunde gibt es nur auf deiner eigenen Website.';btn('Zurück',()=>menu('Wähle ein Level'),1);return}
+  const i=document.createElement('input');i.maxLength=12;i.placeholder='Name deines Freundes';i.setAttribute('aria-label','Name deines Freundes');view.append(i);
+  btn('➕ Hinzufügen',async()=>{
+    const n=i.value.trim();
+    if(!/^[A-Za-z0-9_]{3,12}$/.test(n)||n.toLowerCase()===save.name.toLowerCase())return friends('Gib den Namen eines Freundes ein.');
+    try{const uid=await fb('namen/'+n.toLowerCase());
+      if(!uid)return friends('Den Spieler „'+n+'“ gibt es nicht.');
+      save.friends=(save.friends||[]).filter(f=>f.uid!==uid).concat({n,uid});store();friends(n+' ist jetzt in deiner Liste.')}
+    catch(e){friends('Keine Verbindung.')}
+  },1);
+  btn('🔄 Aktualisieren',()=>friends(),1);
+  const box=document.createElement('div');box.style.cssText='grid-column:1/-1;display:grid;gap:10px';view.append(box);
+  btn('Zurück',()=>menu('Wähle ein Level'),1);
+  const mine=await beat_();
+  for(const f of save.friends||[]){
+    let s=null,l=null;try{s=await fb('raeume/u_'+f.uid);l=await fb('lava/'+f.uid)}catch(e){}
+    if(!box.isConnected)return;
+    const on=s&&mine&&mine.t-s.t<45000,add=(text,fn)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;box.append(b)};
+    const q=document.createElement('p');q.textContent=(on?'🟢 ':'⚪ ')+f.n+' – Lava-Rekord: '+(Number(l?.m)||0)+' m';box.append(q);
+    if(on&&s.room)add('🚪 '+f.n+' beitreten',()=>enter(s.room));
+    add('✖ '+f.n+' entfernen',()=>{save.friends=save.friends.filter(o=>o.uid!==f.uid);store();friends()});
+  }
 }
 if(save.name)menu('Hallo '+save.name+'! Wähle ein Level');else askName();
 requestAnimationFrame(loop);
