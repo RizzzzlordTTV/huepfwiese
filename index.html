@@ -35,6 +35,18 @@ h1{margin-top:30px}
 #pad button{border-radius:24px}
 }
 @media (hover:hover) and (pointer:fine){#pad{display:none}}
+#list.home{grid-template-columns:repeat(6,minmax(0,1fr));max-width:420px}
+#list h2{grid-column:1/-1;font-size:14px;text-align:left;color:#24451f;margin:6px 4px -2px;padding:2px 12px;background:rgba(255,255,255,.65);border-radius:10px;justify-self:start}
+#list button.tile{grid-column:span 3;min-height:64px;line-height:1.35}
+#list button.tile.three{grid-column:span 2;font-size:13px}
+#list button.tile.big{grid-column:1/-1;background:#ffd23f;font-size:20px;min-height:76px}
+@media (min-width:700px) and (min-height:600px){
+#list{max-width:560px;gap:14px}#list button{font-size:19px}
+#list.home{max-width:680px}#list button.tile{min-height:92px}#list button.tile.three{font-size:17px}#list button.tile.big{font-size:26px;min-height:100px}
+#list.levels{grid-template-columns:repeat(10,minmax(0,1fr));max-width:760px}
+}
+h1{font-size:min(44px,9.4vw);white-space:nowrap}
+@media (max-height:500px){h1{font-size:28px}#menu{padding-top:8px}#menu h1{margin-top:4px}#msg{margin:6px 0}#list button.tile,#list button.tile.big{min-height:50px}#list.home{max-width:640px}}
 </style></head><body>
 <canvas id="c" aria-label="Spielfeld"></canvas>
 <div id="pad"><div><button data-k="l" aria-label="Links">◀&#xFE0E;</button><button data-k="r" aria-label="Rechts">▶&#xFE0E;</button></div>
@@ -435,22 +447,30 @@ function draw(){
     x.font='bold '+Math.min(48,vw/8)*Math.min(1,t*3)+'px sans-serif';x.textAlign='center';x.lineWidth=6;x.strokeStyle='#24451f';
     x.strokeText('Geschafft! 🏆',vw/2,vh*.35);x.fillStyle='#ffd23f';x.fillText('Geschafft! 🏆',vw/2,vh*.35);x.textAlign='left'}
 }
-function screen(msg){$('msg').textContent=msg;$('list').textContent='';$('menu').scrollTop=0}
+function screen(msg){$('list').className='';$('msg').textContent=msg;$('list').textContent='';$('menu').scrollTop=0}
 function btn(text,fn,wide,off){const b=document.createElement('button');b.textContent=text;b.onclick=fn;b.disabled=!!off;if(wide)b.className='wide';$('list').append(b);return b}
+// Überschrift und Kachel fürs Startmenü
+function head_(t){const q=document.createElement('h2');q.textContent=t;$('list').append(q)}
+function tile(icon,text,fn,cls){const b=btn(icon+'\n'+text,fn);b.className='tile '+(cls||'');return b}
 function menu(msg){
   mp=null;
-  playing=false;$('menu').hidden=false;screen(msg);
-  btn('🎓 Tutorial'+(save.open<2?' – neu hier? Starte hier!':''),()=>start(0),1);
-  btn('🏆 Ranked: '+rankText(),startRanked,1);
-  btn('🐾 Charaktere & Shops',team,1);
-  btn('👥 Multiplayer-Lava',()=>mpMenu(),1);
-  btn('🏅 Lava-Rangliste',board,1);
-  btn('👫 Freunde',()=>friends(),1);
-  btn('⚙️ Einstellungen',settings,1);
-  btn('🎵 Musik: '+SONGS[save.music],music,1);
-  btn('🌋 Die Unendliche Lava (Rekord '+save.best+' m)',()=>start(0,1),1);
+  playing=false;$('menu').hidden=false;screen(msg);$('list').className='home';
+  const next=Math.min(50,save.open);
+  tile('▶️',save.open<2&&!save.stars[1]?'Neu hier? Tutorial':'Weiter: Level '+next,()=>start(save.open<2&&!save.stars[1]?0:next),'big');
+  head_('Spielen');
+  tile('🗺️','Level-Auswahl',levelMenu);tile('🏆','Ranked\n'+rankText(),startRanked);
+  head_('Lava');
+  tile('🌋','Endlos\nRekord '+save.best+' m',()=>start(0,1),'three');tile('👥','Multiplayer',()=>mpMenu(),'three');tile('🏅','Rangliste',board,'three');
+  head_('Mehr');
+  tile('🐾','Charaktere',team,'three');tile('👫','Freunde',()=>friends(),'three');tile('⚙️','Einstellungen',settings,'three');
+}
+function levelMenu(){
+  screen('🗺️ Wähle ein Level');$('list').className='levels';
+  btn('⬅ Zurück',()=>menu('Wähle aus'),1);btn('🎓 Tutorial',()=>start(0),1);
   for(let i=1;i<=50;i++)btn(i<=save.open?i+'\n'+[1,2,4].map(q=>(save.stars[i]||0)&q?'★':'☆').join(''):'🔒',()=>start(i),0,i>save.open).setAttribute('aria-label','Level '+i);
-  let sure=0;const z=btn('Fortschritt löschen',()=>{if(!sure++){z.textContent='Wirklich alles löschen?';return}
+}
+function resetButton(){
+  let sure=0;const z=btn('🗑️ Fortschritt löschen',()=>{if(!sure++){z.textContent='Wirklich alles löschen?';return}
     save={open:1,rank:0,pct:0,money:0,gems:0,got:{},own:{},chars:{0:1},char:0,best:0,stars:{},name:save.name,music:save.music,size:save.size,vol:save.vol};store();menu('Alles zurückgesetzt.')},1);
 }
 function team(){
@@ -539,6 +559,8 @@ function settings(){
   const big=window.matchMedia?.('(min-width:700px) and (min-height:600px)').matches;
   const w=Math.min((big?104:60)*save.size,(innerWidth-(big?104:60))/(has0('cannon')||has0('magnet')?5:4));
   const v=btn('▶\uFE0E',()=>{},1);v.style.cssText='width:'+w+'px;height:'+w+'px;font-size:'+w*.4+'px;justify-self:center;padding:0';
+  btn('🎵 Musik auswählen: '+SONGS[save.music],music,1);
+  resetButton();
   btn('Zurück',()=>menu('Wähle ein Level'),1);
 }
 applySize();
