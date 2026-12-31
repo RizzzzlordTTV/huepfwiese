@@ -85,6 +85,9 @@ input{box-shadow:inset 0 3px 6px rgba(0,0,0,.15)}
 .admin select,.admin input{width:100%;font-size:16px;padding:8px;border-radius:10px;margin-bottom:6px;touch-action:auto;-webkit-user-select:text;user-select:text}
 .shout{position:fixed;left:8px;right:8px;top:calc(110px + env(safe-area-inset-top,0px));z-index:30;display:none;padding:14px;border-radius:18px;background:linear-gradient(#ffe94a,#ff9d00);border:3px solid #fff;font-weight:900;text-align:center;color:#3b1500;pointer-events:none;animation:prize .5s}
 .count{white-space:pre-line;font-size:13px;text-align:left}
+.toasts{position:fixed;left:0;right:0;top:calc(4px + env(safe-area-inset-top,0px));z-index:25;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+.toasts div{padding:8px 18px;border-radius:20px;background:linear-gradient(#6fe3ff,#3b5bdb);border:2px solid #fff;color:#fff;font-weight:900;box-shadow:0 0 18px #6fe3ff;animation:toast 1.6s forwards}
+@keyframes toast{0%{transform:translateY(-50px) scale(.5);opacity:0}20%{transform:translateY(0) scale(1.15);opacity:1}35%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
 </style></head><body>
 <canvas id="c" aria-label="Spielfeld"></canvas>
 <div id="pad"><div><button data-k="l" aria-label="Links">◀&#xFE0E;</button><button data-k="r" aria-label="Rechts">▶&#xFE0E;</button></div>
@@ -1114,6 +1117,9 @@ async function spawnDrop(kind,id,count){
     say((kind==='dia'?count+' 💎':'🎁 '+ITEMS[id].name)+' gespawnt!',p.x-60,p.y);
   }catch(e){say('Spawnen fehlgeschlagen',p.x,p.y)}
 }
+// Kleine Einblendung ganz oben, das Spiel läuft dabei weiter
+const toasts=document.createElement('div');toasts.className='toasts';document.body?.append?.(toasts);
+function toast(text){const q=document.createElement('div');q.textContent=text;toasts.append(q);coinSound();setTimeout(()=>q.remove?.(),1600)}
 // Wer zuerst da war, bekommt es
 async function grab(room,key,d){
   try{const path='raeume/'+room.code;
@@ -1122,8 +1128,8 @@ async function grab(room,key,d){
     const c_=await fb(path+'/claim/'+key)||{},first=Object.keys(c_).sort((a,b)=>c_[a]-c_[b])[0];
     if(first!==room.uid)return;
     await fb(path+'/drops/'+key,'DELETE');
-    if(d.kind==='dia'){save.gems++;burst('coins','+1 💎')}
-    else{save.items=save.items||{};if(save.items[d.id])save.money+=100;else save.items[d.id]=1;burst('item',ITEMS[d.id].name,d.id)}
+    if(d.kind==='dia'){save.gems++;toast('💎 +1 Dia')}
+    else{save.items=save.items||{};if(save.items[d.id])save.money+=100;else save.items[d.id]=1;toast('🎁 '+ITEMS[d.id].name+' ist im Spind!')}
     store();
   }catch(e){}
 }
