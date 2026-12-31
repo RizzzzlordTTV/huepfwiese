@@ -873,7 +873,8 @@ function codeScreen(info){
 }
 $('codes').onclick=()=>codeScreen();
 function music(info){
-  screen(info||'Welche Musik soll in den Leveln laufen?');
+  screen(info||'🎵 Musik');
+  menuSection();head_('In den Leveln');
   SONGS.forEach((name,i)=>(i<5||codeOk())&&btn(name+(save.music===i?' ✓':''),()=>{save.music=i;store();music(i===4&&!myBuf?'Wähle unten eine Musikdatei aus.':'')},1));
   const f=document.createElement('input');f.type='file';f.accept='audio/*';f.setAttribute('aria-label','Musikdatei wählen');
   f.onchange=async()=>{
@@ -1251,6 +1252,65 @@ async function pollMsg(){
 }
 setInterval(pollMsg,3000);pollMsg();
 if(admin())store();
+// ---- Hauptmenü-Musik: eigene Kompositionen aus Akkorden, Bass, Melodie und Schlagzeug ----
+const MENU_SONGS=['aus','Sonnenwiese','Sternennacht','Eigene Datei'];
+let bus=null,busKind=0,nextAt=0,pos=0,noise=null,menuBuf=null,menuBlob=null,menuName='';
+const hz=n=>440*Math.pow(2,(n-69)/12);
+function voice(out,n,t,len,vol,type,cut,att){
+  const o=audio.createOscillator(),g=audio.createGain(),f=audio.createBiquadFilter();
+  o.type=type;o.frequency.value=hz(n);f.type='lowpass';f.frequency.value=cut;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+(att||.01));g.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(f);f.connect(g);g.connect(out);o.start(t);o.stop(t+len+.05);
+}
+function hit_(out,t,len,vol,freq,type){
+  if(!noise){noise=audio.createBuffer(1,audio.sampleRate/2|0,audio.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const n=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();n.buffer=noise;f.type=type;f.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);n.connect(f);f.connect(g);g.connect(out);n.start(t);n.stop(t+len);
+}
+function kick(out,t,vol){const o=audio.createOscillator(),g=audio.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(45,t+.14);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(out);o.start(t);o.stop(t+.25)}
+// Je Takt: Basston und Akkord. Melodie: Ton pro Achtel (0 = Pause), 8 Takte
+const SONG={1:{bpm:104,drums:true,chords:[[48,64,67,71],[43,62,67,71],[45,64,69,72],[41,65,69,72],[48,64,67,71],[52,64,67,71],[41,65,69,72],[43,62,67,74]],
+lead:[76,0,79,0,81,79,76,0, 74,0,0,71,74,0,79,0, 72,0,76,0,81,0,79,76, 77,0,76,0,72,0,0,0, 76,79,0,84,0,83,79,0, 79,0,76,0,71,0,74,0, 77,0,81,0,84,81,77,0, 79,0,74,0,71,74,79,0]},
+2:{bpm:78,drums:false,chords:[[45,64,69,72],[41,65,69,72],[48,64,67,72],[43,62,67,71],[45,64,69,76],[38,65,69,74],[41,65,69,76],[40,64,68,71]],
+lead:[81,0,0,0,76,0,0,0, 77,0,0,81,0,0,0,0, 79,0,0,0,76,0,72,0, 74,0,0,0,0,0,0,0, 84,0,0,83,0,0,81,0, 77,0,0,0,81,0,0,0, 79,0,77,0,76,0,0,0, 80,0,0,0,76,0,0,0]}};
+function playStep(out,kind,i,t,eighth){
+  const s_=SONG[kind],bar=(i/8|0)%8,b=i%8,[root,...ch]=s_.chords[bar],part=(i/64|0)%3;
+  if(b===0)for(const n of ch)voice(out,n,t,eighth*8,.028,'sawtooth',900,eighth*2); // weiche Fläche
+  if(b===0||b===3||b===6)voice(out,root,t,eighth*2.4,.16,'triangle',500);
+  if(part>0||kind===2){const n=ch[[0,1,2,1][b%4]]+12;voice(out,n,t,eighth*1.6,.022,'square',1800)} // Arpeggio
+  const m=s_.lead[i%64];if(m&&part!==0){voice(out,m,t,eighth*2.6,.07,'triangle',3200);voice(out,m,t+eighth*1.5,eighth*2,.022,'triangle',2000)} // mit Echo
+  if(s_.drums){if(b===0||b===4||(b===7&&bar%4===3))kick(out,t,.3);if(b===2||b===6)hit_(out,t,.16,.09,1800,'bandpass');hit_(out,t,.04,b%2?.045:.022,8000,'highpass')}
+}
+function stopMenu(){if(!bus)return;const old=bus;bus=null;try{old.gain.setTargetAtTime(0,audio.currentTime,.12);old.src?.stop(audio.currentTime+.4)}catch(e){}setTimeout(()=>old.disconnect?.(),600)}
+setInterval(()=>{
+  const kind=save.menu??1,on=!playing&&!mp?.watch&&!won&&audio&&audio.state==='running'&&!document.hidden;
+  if(!on||!kind){stopMenu();return}
+  if(bus&&busKind!==kind)stopMenu();
+  if(menuBlob&&!menuBuf){const blob=menuBlob;menuBlob=null;blob.arrayBuffer().then(d=>audio.decodeAudioData(d,b=>{menuBuf=b},()=>{}))}
+  if(!bus){
+    if(kind===3&&!menuBuf)return;
+    bus=audio.createGain();bus.connect(musicOut());busKind=kind;pos=0;nextAt=audio.currentTime+.1;
+    if(kind===3){const src=audio.createBufferSource();src.buffer=menuBuf;src.loop=true;src.connect(bus);src.start();bus.src=src}
+  }
+  if(kind===3)return;
+  const eighth=30/SONG[kind].bpm;if(nextAt<audio.currentTime)nextAt=audio.currentTime+.05;
+  while(nextAt<audio.currentTime+.25){playStep(bus,kind,pos++,nextAt,eighth);nextAt+=eighth}
+},60);
+// Die eigene Menü-Datei bleibt auf dem Gerät gespeichert
+function store_(mode,fn){return new Promise((ok,no)=>{const q=indexedDB.open('hw-musik',1);q.onupgradeneeded=()=>q.result.createObjectStore('m');q.onerror=no;
+  q.onsuccess=()=>{const r=fn(q.result.transaction('m',mode).objectStore('m'));r.onsuccess=()=>ok(r.result);r.onerror=no}})}
+try{store_('readonly',o=>o.get('menu')).then(v=>{if(v){menuBlob=v.blob;menuName=v.name}}).catch(()=>{})}catch(e){}
+function menuSection(){
+  head_('Im Hauptmenü');
+  MENU_SONGS.forEach((name,i)=>btn(name+((save.menu??1)===i?' ✓':''),()=>{save.menu=i;store();unlock();music(i===3&&!menuName?'Lade unten eine Datei für das Menü hoch.':'')},1));
+  const label=document.createElement('p');label.textContent='Eigene Datei fürs Menü'+(menuName?': '+menuName:'')+':';$('list').append(label);
+  const f=document.createElement('input');f.type='file';f.accept='audio/*';f.setAttribute('aria-label','Datei für das Hauptmenü');$('list').append(f);
+  f.onchange=async()=>{const file=f.files[0];if(!file)return;unlock();$('msg').textContent='Lade Musik …';
+    try{const data=await file.arrayBuffer();menuBuf=await new Promise((ok,no)=>audio.decodeAudioData(data,ok,no));menuName=file.name;stopMenu();save.menu=3;store();
+      try{await store_('readwrite',o=>o.put({name:file.name,blob:file},'menu'))}catch(e){}music('„'+file.name+'“ läuft jetzt im Menü.')}
+    catch(e){music('Diese Datei konnte nicht abgespielt werden.')}};
+}
 if(save.name)menu('Hallo '+save.name+'! Wähle ein Level');else askName();
 requestAnimationFrame(loop);
 </script></body></html>
