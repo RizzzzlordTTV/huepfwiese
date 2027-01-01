@@ -544,7 +544,20 @@ function hat(h){
   if(h==='wizard'){tri('#5b2a86',1,4,13,-16,22,4);dot(12,-4,2,'#ffd23f')}
   if(h==='horns'){tri('#c0122a',2,4,3,-6,9,2);tri('#c0122a',20,4,19,-6,13,2)}
   if(h==='flower'){for(let i=0;i<5;i++)dot(5+Math.cos(i*1.26)*4,1+Math.sin(i*1.26)*4,3,'#fff');dot(5,1,2.5,'#ffd23f')}
-  if(h==='phones'){R(1,0,20,3,'#222');dot(1,9,5,'#222');dot(21,9,5,'#222');dot(1,9,2,'#2bfff0');dot(21,9,2,'#2bfff0')}
+  if(h==='phones'&&!painting){ // Gaming-Headset: Bügel, Polster, Leuchtringe und Mikrofon
+    const glow='hsl('+(Date.now()/12%360)+',100%,62%)';
+    const oval=(a,b,rx,ry,c_)=>{x.fillStyle=c_;x.beginPath();x.ellipse(a,b,rx,ry,0,0,7);x.fill()};
+    const arc_=(w,c_)=>{x.strokeStyle=c_;x.lineWidth=w;x.lineCap='round';x.beginPath();x.arc(11,9,12,Math.PI*1.03,Math.PI*1.97);x.stroke()};
+    arc_(5,'#15121f');arc_(2.6,'#4a4560');arc_(.8,glow);
+    for(const [a,d] of [[-1,-1],[23,1]]){
+      oval(a-d*2.6,10,2.4,5.6,'#2a2536'); // Ohrpolster
+      oval(a,10,4.2,6.6,'#15121f');oval(a,10,3.2,5.4,'#3b3650');
+      x.strokeStyle=glow;x.lineWidth=1.3;x.beginPath();x.ellipse(a,10,2,3.6,0,0,7);x.stroke();
+      oval(a,10,.9,1.6,'#fff');oval(a-1.2,6.6,.8,1.4,'rgba(255,255,255,.6)');
+    }
+    x.strokeStyle='#15121f';x.lineWidth=1.8;x.beginPath();x.moveTo(23,15);x.quadraticCurveTo(25,21,18,19.5);x.stroke();
+    oval(17.5,19.5,2.2,1.7,'#15121f');dot(17.5,19.5,.9,glow);
+  }
   if(h==='topper'){R(2,0,18,3,'#111');R(6,-11,10,11,'#111');R(6,-4,10,3,'#c0122a')}
   if(h==='santa'){tri('#e53935',3,3,10,-11,20,3);R(2,1,19,4,'#fff');dot(10,-11,3,'#fff')}
 }
@@ -669,7 +682,7 @@ function index_(){
 function figure(i,id){
   const st=styleOf(id),key=i+'|'+(id||''),sp=sprites[key]||(sprites[key]=paint(()=>{figureRaw(i,id);extras(st)},st));
   cape(st);if(st==='neon'||st==='gold')dot(11,14,19,st==='neon'?'rgba(43,255,240,.18)':'rgba(255,215,0,.18)');
-  x.drawImage(sp,-14,-20,48,56);if(ITEMS[id]?.hat==='bubble')hat('bubble');effects(st);
+  x.drawImage(sp,-14,-20,48,56);if(['bubble','phones'].includes(ITEMS[id]?.hat))hat(ITEMS[id].hat);effects(st);
 }
 function enemy(a,b){
   const id=worn('foe'),sk=ITEMS[id],st=styleOf(id),key='foe|'+(id||'');
@@ -680,7 +693,7 @@ function enemy(a,b){
     R(7,22,10,3,'#1a0a10');R(8,22,2,2,'#fff');R(14,22,2,2,'#fff');
     if(sk&&sk.hat){x.translate(1,3);hat(sk.hat)}
   },st));
-  x.save();x.translate(a,b-6+Math.abs(Math.sin(Date.now()/160+a))*-1.5);x.drawImage(sp,-14,-20,48,56);effects(st);x.restore();
+  x.save();x.translate(a,b-6+Math.abs(Math.sin(Date.now()/160+a))*-1.5);x.drawImage(sp,-14,-20,48,56);if(sk?.hat==='phones'){x.save();x.translate(1,3);hat('phones');x.restore()}effects(st);x.restore();
 }
 // Lebendige Maps: jedes Thema hat eigene Teilchen
 function weather(vw,vh,cam){
