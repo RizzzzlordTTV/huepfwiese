@@ -791,6 +791,8 @@ function head_(t){const q=document.createElement('h2');q.textContent=t;$('list')
 function tile(icon,text,fn,cls){const b=btn(icon+'\n'+text,fn);b.className='tile '+(cls||'');return b}
 function menu(msg){
   mp=null;openW=false;crown=null;custom=null;
+  // Admin Lukas bekommt alle Skins
+  if(admin()&&Object.keys(ITEMS).some(id=>!save.items?.[id])){save.items=save.items||{};for(const id in ITEMS)save.items[id]=1;store()}
   playing=false;$('menu').hidden=false;screen(msg);$('list').className='home';
   const next=Math.min(50,save.open);
   tile('▶️',save.open<2&&!save.stars[1]?'Neu hier? Tutorial':'Weiter: Level '+next,()=>start(save.open<2&&!save.stars[1]?0:next),'big');
@@ -1457,10 +1459,10 @@ function menuSection(){
 }
 // ---- Kronenjagd: Wer die Krone am längsten trägt, gewinnt. Kopfsprung = Krone klauen ----
 var crown=null,custom=null,newRoom=null;
-const PLATS=[[0,9,30],[3,6,6],[12,6,6],[20,6,7],[10,3,2],[18,3,2]];
+const PLATS=[[0,9,24],[3,6,4],[10,6,4],[17,6,4]];
 const ent=(col,i,n,x_)=>({x:x_*T,y:9*T-30,vy:0,ground:true,face:1,score:0,c:i,n,think:0,goal:null,col});
 function crownMenu(){
-  const box=panel('👑 Kronenjagd');row(box,'Spring dem Träger auf den Kopf. Wer die Krone am längsten hat, gewinnt (90 s).');
+  const box=panel('👑 Kronenjagd');row(box,'Berühre den Träger, um die Krone zu klauen. Ohne Krone bist du schneller. Wer sie am längsten hat, gewinnt (90 s).');
   btn('🤖 Gegen Bots',()=>{const b2=panel('🤖 Wie viele Bots?'),out=document.createElement('p'),r=document.createElement('input');r.type='range';r.min=1;r.max=10;r.value=4;r.setAttribute('aria-label','Anzahl Bots');r.style.touchAction='pan-x';out.textContent='4 Bots';r.oninput=()=>{out.textContent=r.value+' Bots'};b2.append(out,r);btn('▶ Start',()=>startCrown(null,+r.value),1);btn('Zurück',crownMenu,1)},1);
   btn('👥 Multiplayer',()=>{newRoom={mode:'crown'};mpMenu('👑 Kronenjagd: Raum erstellen oder beitreten')},1);
   btn('Zurück',()=>menu('Wähle aus'),1);
@@ -1468,15 +1470,17 @@ function crownMenu(){
 function startCrown(room,bots){
   endless=false;race=null;openW=false;custom=null;level=-2;unlock();
   S=[];coins=[];foes=[];spikes=[];levers=[];keys_=[];plates=[];shots=[];boom=[];marks=[];kinds=[];powers=[];balls=[];waves=[];boss=null;
-  box(-2,-8,2,19,3);box(30,-8,2,19,3);for(const [a,r,w] of PLATS)box(a,r,w,r===9?2:.6,r===9?0:1);
+  box(-2,-8,2,19,3);box(24,-8,2,19,3);for(const [a,r,w] of PLATS)box(a,r,w,r===9?2:.6,r===9?0:1);
   end=1000;lava=-1e6;lives=2;inv=0;p={x:2*T,y:9*T-30,w:22,h:30,vy:0,ground:true,face:1};
   const me=ent(0,save.char,save.name,2);
-  crown={left:90*60,holder:null,immune:0,me,room,bots:Array.from({length:room?0:bots},(_,i)=>ent(1,i%12,'Bot '+(i+1),5+i*2.4))};
+  crown={left:90*60,holder:null,immune:0,me,room,bots:Array.from({length:room?0:bots},(_,i)=>ent(1,i%12,'Bot '+(i+1),4+(i*4.3)%18))};
   playing=true;$('menu').hidden=true;showPads();
 }
 function walk(e,dir,jump){
   if(dir)e.face=dir;
-  for(let i=0;dir&&i<3.2;i+=.5){if(hit(e.x+dir*.5,e.y,22,30))break;e.x+=dir*.5}
+  // Wer die Krone nicht hat, ist schneller
+  const speed=crown?.holder&&crown.holder!==e?4.4:3.2;
+  for(let i=0;dir&&i<speed;i+=.5){if(hit(e.x+dir*.5,e.y,22,30))break;e.x+=dir*.5}
   if(jump&&e.ground){e.vy=-10.5;e.ground=false}
   e.vy=Math.min(e.vy+.5,10);e.ground=false;
   for(let n=Math.abs(e.vy),s_=Math.sign(e.vy);n>0;n-=.5){const y=e.y+s_*Math.min(.5,n);if(hit(e.x,y,22,30)){e.ground=s_>0;e.vy=0;break}e.y=y}
@@ -1493,17 +1497,18 @@ function botMove(b){
   if(--b.think<=0){b.think=have?40:10;
     if(have){const foesNear=all.filter(o=>o!==b);let best=-1;
       PLATS.forEach(([a,r,w],i)=>{for(const px of [a*T+12,(a+w/2)*T,(a+w)*T-34]){const d=Math.min(...foesNear.map(o=>Math.hypot(o.x-px,(o.y+30-r*T)*1.6)))-Math.abs(b.x-px)*.25;if(d>best){best=d;b.goal={i,x:px}}}})}
-    else{const t=C.holder||{x:15*T-11,y:9*T-30};b.goal={i:platOf(t),x:t.x,t:C.holder}}}
-  const g=b.goal||{i:0,x:15*T},here=b.ground?b.on:b.on||0;let dir=0,jump=false;
+    else{const t=C.holder||{x:12*T-11,y:9*T-30};b.goal={i:platOf(t),x:t.x,t:C.holder}}}
+  const g=b.goal||{i:0,x:12*T},here=b.ground?b.on:b.on||0;let dir=0,jump=false;
   const next=here===g.i?g.i:route(here,g.i),[a,r,w]=PLATS[next],feet=b.y+30;
   const go=x_=>Math.abs(x_-b.x)<4?0:Math.sign(x_-b.x);
   if(next===here){dir=go(g.x);
     const t=g.t;if(t&&!have){const d=t.x-b.x;if(Math.abs(d)<75&&Math.abs(t.y-b.y)<40&&b.ground)jump=true;dir=go(t.x+t.face*8)}
     if(have&&b.ground&&all.some(o=>o!==b&&Math.abs(o.x-b.x)<55&&Math.abs(o.y-b.y)<30))jump=true}
   else if(r*T<feet-4){ // nach oben: neben die Kante stellen, springen, erst darüber einlenken
-    const left=a*T-28,right=(a+w)*T+6,out=Math.abs(b.x-left)<Math.abs(b.x-right)&&left>8||right>29*T?left:right;
+    const left=a*T-28,right=(a+w)*T+6,out=Math.abs(b.x-left)<Math.abs(b.x-right)&&left>8||right>23*T?left:right;
     if(b.ground){dir=go(out);if(!dir)jump=true}else if(feet<r*T-2)dir=go((a+w/2)*T-11);else dir=go(out)}
-  else{dir=go(Math.max(a*T,Math.min((a+w)*T-22,g.x)));if(!dir&&b.ground){const [x1,,w1]=PLATS[here];dir=b.x<(x1+w1/2)*T?-1:1}}
+  else if(b.ground){const [x1,,w1]=PLATS[here];dir=g.x<(x1+w1/2)*T?-1:1} // von der Plattform herunterlaufen
+  else dir=go(g.x);
   walk(b,dir,jump);
 }
 function crownStep(){
@@ -1512,15 +1517,15 @@ function crownStep(){
   Object.assign(p,{x:m.x,y:m.y,vy:m.vy,ground:m.ground,face:m.face});
   if(C.immune)C.immune--;
   const take=(a)=>{C.holder=a;C.immune=90;coinSound();say(a===m?'👑 Du hast die Krone!':'👑 '+a.n+' hat die Krone',a.x,a.y)};
-  const free=o=>over(o.x,o.y,22,30,{x:15*T-12,y:9*T-34,w:24,h:34});
+  const free=o=>over(o.x,o.y,22,30,{x:12*T-12,y:9*T-34,w:24,h:34});
   if(C.room){const id=C.room.crown?.id,o=id&&id!==C.room.uid?C.room.others[id]:null;
     C.holder=id===C.room.uid?m:o?smooth(o):null;
     const q=C.holder,mine=()=>{C.room.crown={id:C.room.uid};C.immune=90;coinSound();fb('raeume/'+C.room.code+'/crown','PUT',{id:C.room.uid}).catch(()=>{})};
-    if(!C.immune&&q!==m&&(!q?free(m):m.vy>0&&over(m.x,m.y,22,30,{x:q.x,y:q.y,w:22,h:30})&&m.y+30<q.y+18)){mine();p.vy=-8}
+    if(!C.immune&&q!==m&&(!q?free(m):over(m.x,m.y,22,30,{x:q.x,y:q.y,w:22,h:30}))){mine()}
   }else{
     if(!C.holder){const a=[m,...C.bots].find(free);if(a)take(a)}
-    else if(!C.immune){const h_=C.holder,a=[m,...C.bots].find(o=>o!==h_&&o.vy>0&&over(o.x,o.y,22,30,{x:h_.x,y:h_.y,w:22,h:30})&&o.y+30<h_.y+18);
-      if(a){a.vy=-8;if(a===m)p.vy=-8;boomSound();take(a)}}
+    else if(!C.immune){const h_=C.holder,a=[m,...C.bots].find(o=>o!==h_&&over(o.x,o.y,22,30,{x:h_.x,y:h_.y,w:22,h:30}));
+      if(a){boomSound();take(a)}}
   }
   if(C.holder&&(C.holder===m||!C.room))C.holder.score+=1/60;
   if(--C.left<=0){
@@ -1533,7 +1538,7 @@ function crownDraw(){
   const C=crown;if(!C)return;
   for(const b of C.bots){x.save();x.translate(b.x+11,b.y);x.scale(b.face,1);x.translate(-11,0);figure(b.c);x.restore()}
   const h_=C.holder;x.font='24px sans-serif';x.fillStyle='#000';
-  x.fillText('👑',h_?h_.x-1:15*T-13,h_?h_.y-8:9*T-8+Math.sin(Date.now()/200)*3);
+  x.fillText('👑',h_?h_.x-1:12*T-13,h_?h_.y-8:9*T-8+Math.sin(Date.now()/200)*3);
 }
 // ---- Level-Baukasten ----
 const W=60,TOOLS={g:['Erde','#9a6240'],b:['Block','#f2a33a'],M:['Mauer','#667085'],s:['Stacheln','#555','▲'],e:['Gegner','#7b3fb5','👾'],c:['Münze','#ffd23f','●'],k:['Kiste','#b57a3c','▣'],R:['Röhre','#7b68d9','⊓'],
