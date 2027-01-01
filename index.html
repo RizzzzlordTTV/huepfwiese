@@ -205,7 +205,8 @@ function build(){
     foes=[{x:61*T,y:9*T-24,v:1}];box(end,9,9,2,0);
   }else if(!endless){const num=5+(level/4|0);while(chunks<num)chunk(level);box(end,9,9,2,0)}
   if(race)coins=[];
-  lives=!sim&&cheat()?save.adm.lives:has0('heart')?3:2;inv=cd=fire=mag=magCd=0;lava=-12*T;
+  lives=!sim&&cheat()&&save.adm.lives?save.adm.lives:has0('heart')?3:2;
+  if(!sim)tainted=cheat()&&Object.keys(NORMAL).some(k_=>save.adm[k_]!==NORMAL[k_]);inv=cd=fire=mag=magCd=0;lava=-12*T;
   p={x:2*T,y:9*T-30,w:22,h:30,vy:0,ground:true,face:1};
   if(!sim){star=coy=buf=combo=0;pop=null;flaw=false;
     // Ein Stern in der Mitte des Levels
@@ -330,7 +331,7 @@ function rankEnd(n){
   if(n<=5)celebrate(msg,'Platz '+n+' von 10!',()=>result(n,msg));else result(n,msg);
 }
 function start(n,e,rk){openW=false;hard=!!rk;race=rk?{t:0,bots:[],walls:[]}:null;level=e?0:n;endless=!!e;build();playing=true;$('menu').hidden=true;for(const [key,id] of [['m','magnet']])document.querySelector('[data-k='+key+']').style.display=has0(id)?'':'none';applySize()}
-function over_(text){save.best=Math.max(save.best,endless?p.x/T|0:0);store();if(mp)mpOver();else menu(text);upload()}
+function over_(text){save.best=Math.max(save.best,endless&&!tainted?p.x/T|0:0);store();if(mp)mpOver();else menu(text);upload()}
 function hurt(fell){
   if(!sim&&star&&!fell)return;
   if(!sim&&!fell&&cheat()&&save.adm.god)return;
@@ -439,7 +440,7 @@ function step(){
     lava+=Math.min(2.2,1.1+chunks*.025)*(has('ice')?.85:1)*(boss?.6:1)*(cheat()?save.adm.lava:1);lava=Math.max(lava,p.x-14*T);
     bossStep();if(!playing)return;
     // Rekord schon während des Laufs sichern, falls das Spiel geschlossen wird
-    const meter=p.x/T|0;if(meter>save.best){save.best=meter;if(meter%5===0)store()}
+    const meter=p.x/T|0;if(!tainted&&meter>save.best){save.best=meter;if(meter%5===0)store()}
     if(p.x<lava)return over_('Die Lava hat dich nach '+(p.x/T|0)+' m erwischt!');
     const cut=lava-20*T;S=S.filter(o=>o.x+o.w>cut);coins=coins.filter(o=>o.x>cut);foes=foes.filter(o=>o.x>cut);spikes=spikes.filter(o=>o.x>cut);
   }else if(p.x>(end+4)*T){if(sim)return;if(race)return rankEnd(place());save.open=Math.max(save.open,Math.min(50,level+1));
@@ -510,6 +511,12 @@ const styles=[['Gold-',220,'#ffd23f','crown'],['Schatten-',130,'#3a3f52','band']
 [['Zombies','#7da35a','pirate',120],['Gold-Gegner','#ffc400','crown',200],['Zauberer','#3b4bb8','wizard',150],['Cowboys','#a9744f','cowboy',110]].forEach(([n,col,h,pr],i)=>add('f'+i,'foe',n,pr,col,h));
 [['vulkan','map','Vulkantal',400,['#3b1030','#ff7b4a','#7a2a3a','#4a1a22','#5a3a3a','#ff9a4a']],['meer','map','Meeresgrund',380,['#04407a','#3fd0d0','#1a7a9a','#0f5a6a','#c2a060','#5affc0']],['wueste','map','Wüste',320,['#f2a84a','#ffe9b0','#d98a4a','#c2703a','#d9a860','#ffd97a']],
 ['neon','lmap','Neonstadt',450,['#0a0022','#ff2bd6','#3a0a6a','#1a0440','#2a2a4a','#2bfff0']],['mond','lmap','Mondkrater',380,['#02020a','#3a3a55','#55556a','#33333f','#8a8a96','#d0d0da']],['pink','lmap','Zuckerlava',360,['#5a1050','#ff8ac0','#a83a80','#6a1a55','#9a5a7a','#ffd0e8']]].forEach(a=>add(...a))}
+{const add=(id,slot,name,price,col,hat_)=>{ITEMS[id]={slot,name,price,col,hat:hat_}};
+['Hase','Kuh','Kartoffel','Frosch','Fuchs','Pinguin','Biene','Katze','Igel','Pilz','Roboter','Drache'].forEach((n,i)=>[['Neon-',170,'#2bfff0','phones'],['Lava-',190,'#ff4d1a','horns'],['Galaxie-',240,'#6a3df0','crown'],['Blumen-',110,'#8fe388','flower'],['Sir ',210,'#aeb8c6','topper'],['DJ ',140,'#ff2bd6','phones'],['Teufels-',180,'#b3122a','horns'],['Frost-',130,'#d6f4ff','flower']]
+  .forEach(([pre,price,col,h],j)=>add('t'+i+'_'+j,'c'+i,pre+n,price,col,h)));
+[['Lava-Gegner','#ff4d1a','horns',130],['Neon-Gegner','#2bfff0','phones',140],['Blumen-Gegner','#ff8ac0','flower',90],['Gentlemen','#222a35','topper',150],['Teufelchen','#b3122a','horns',120],['Schneemänner','#f4fbff','topper',100],['Frösche','#4cb944',null,80],['Galaxie-Gegner','#6a3df0','crown',210]].forEach(([n,col,h,pr],i)=>add('g'+i,'foe',n,pr,col,h));
+[['herbst','map','Herbstwald',340,['#d9874a','#ffe0a8','#b5522a','#8a3a1a','#7a4a2a','#e8842a']],['sakura','map','Kirschblüte',420,['#ffb7d5','#fff0f6','#d98ab5','#a86a90','#8a5a5a','#ff9ac8']],['nacht','map','Mitternacht',360,['#0b1030','#3b4f86','#27335c','#1a2a40','#3a3448','#4ad0a0']],['dschungel','map','Dschungel',380,['#1f6f5c','#c8f0a0','#2f7a3a','#14502a','#6a4a2a','#54d62c']],
+['rubin','lmap','Rubinhöhle',420,['#1a0008','#c0103a','#70102a','#3a0818','#5a2a34','#ff5a7a']],['ozean','lmap','Tiefsee',390,['#000814','#0a6c9a','#084a6a','#042a40','#2a4a5a','#4ad8ff']],['matrix','lmap','Matrix',460,['#000000','#003b12','#0a5a20','#043012','#14301a','#39ff6a']],['sonne','lmap','Sonnensturm',480,['#4a1000','#ffb300','#c2500a','#7a2a00','#8a4a1a','#fff06a']]].forEach(a=>add(...a))}
 const worn=slot=>(save.wear||{})[slot];
 function hat(h){
   const tri=(col,a,b,c_,d,e,f)=>{x.fillStyle=col;x.beginPath();x.moveTo(a,b);x.lineTo(c_,d);x.lineTo(e,f);x.fill()};
@@ -520,6 +527,10 @@ function hat(h){
   if(h==='shades'){R(5,6,8,5,'#111');R(15,6,8,5,'#111');R(12,7,4,2,'#111')}
   if(h==='pirate'){R(2,0,18,5,'#1c1c1c');dot(11,2,2,'#fff');R(15,8,6,6,'#111')}
   if(h==='wizard'){tri('#5b2a86',1,4,13,-16,22,4);dot(12,-4,2,'#ffd23f')}
+  if(h==='horns'){tri('#c0122a',2,4,3,-6,9,2);tri('#c0122a',20,4,19,-6,13,2)}
+  if(h==='flower'){for(let i=0;i<5;i++)dot(5+Math.cos(i*1.26)*4,1+Math.sin(i*1.26)*4,3,'#fff');dot(5,1,2.5,'#ffd23f')}
+  if(h==='phones'){R(1,0,20,3,'#222');dot(1,9,5,'#222');dot(21,9,5,'#222');dot(1,9,2,'#2bfff0');dot(21,9,2,'#2bfff0')}
+  if(h==='topper'){R(2,0,18,3,'#111');R(6,-11,10,11,'#111');R(6,-4,10,3,'#c0122a')}
   if(h==='santa'){tri('#e53935',3,3,10,-11,20,3);R(2,1,19,4,'#fff');dot(10,-11,3,'#fff')}
 }
 function enemy(a,b){
@@ -531,7 +542,7 @@ function shot(q){const sk=ITEMS[worn('cannon')],col=!sk?'#c8954f':sk.col==='rain
 // Jeden Tag neue Angebote: 3 für 1 Tag, 2 für 3 Tage, 1 für 7 Tage, für alle Spieler gleich
 function offers(){
   const day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),used=[],out=[];
-  for(const [len,num] of [[7,1],[3,2],[1,3]]){
+  for(const [len,num] of [[7,2],[3,4],[1,8]]){
     const r=seed(1+Math.floor(day/len)*7919+len*101);for(let i=0;i<9;i++)r();
     const pool=Object.keys(ITEMS).filter(k_=>!used.includes(k_)&&(!ITEMS[k_].from||Math.floor(day/len)*len>=ITEMS[k_].from));
     for(let i=0;i<num;i++){const id=pool.splice(r()*pool.length|0,1)[0];used.push(id);out.push({id,left:len-day%len})}
@@ -552,8 +563,9 @@ function card(box,id,label,fn,off){
 }
 function itemShop(){
   const box=panel('🛒 Item-Shop – 🪙 '+save.money);save.items=save.items||{};
+  const grid=document.createElement('div');grid.className='locker';box.append(grid);
   for(const {id,left} of offers()){const it=ITEMS[id],has_=save.items[id];
-    card(box,id,it.name+' ('+SLOTS[it.slot]+')\n'+(has_?'✓ im Spind':it.price+' Münzen')+' · noch '+left+(left>1?' Tage':' Tag'),
+    card(grid,id,it.name+' ('+SLOTS[it.slot]+')\n'+(has_?'✓ im Spind':it.price+' Münzen')+' · noch '+left+(left>1?' Tage':' Tag'),
       ()=>{save.money-=it.price;save.items[id]=1;store();itemShop();burst('item',it.name,id)},has_||save.money<it.price)}
   exchange(box);
   btn('🎒 Zum Spind',locker,1);btn('Zurück',()=>menu('Wähle aus'),1);
@@ -778,8 +790,10 @@ function settings(){
   btn('🎵 Musik auswählen: '+SONGS[save.music],music,1);
   if(!admin())btn('✏️ Name ändern ('+save.name+')',()=>askName('Wie soll dein neuer Name sein?'),1);
   else{head('👑 Admin – nur für dich (nicht in Ranked und Multiplayer)');
-    for(const [key,label,values] of [['lives','❤️ Leben',[2,5,9,20,99]],['speed','👟 Tempo',[1,1.3,1.6,2]],['jump','🦘 Sprungkraft',[1,1.2,1.4]],['god','🛡️ Unverwundbar',[false,true]],['fly','🕊️ Endlos-Sprünge',[false,true]],['magnet','🧲 Dauer-Magnet',[false,true]],['noenemy','👻 Ohne Gegner',[false,true]],['lava','🌋 Lava-Tempo',[1,.5,0]]]){
-      const v=save.adm[key];btn(label+': '+(v===true?'an':v===false?'aus':v),()=>{save.adm[key]=values[(values.indexOf(v)+1)%values.length];store();settings()},1)}
+    for(const [key,label,values] of [['lives','❤️ Leben',[0,5,9,20,99]],['speed','👟 Tempo',[1,1.3,1.6,2]],['jump','🦘 Sprungkraft',[1,1.2,1.4]],['god','🛡️ Unverwundbar',[false,true]],['fly','🕊️ Endlos-Sprünge',[false,true]],['magnet','🧲 Dauer-Magnet',[false,true]],['noenemy','👻 Ohne Gegner',[false,true]],['lava','🌋 Lava-Tempo',[1,.5,0]]]){
+      const v=save.adm[key];btn(label+': '+(v===true?'an':v===false?'aus':v===0&&key==='lives'?'normal':v),()=>{save.adm[key]=values[(values.indexOf(v)+1)%values.length];store();settings()},1)}
+    btn('↺ Alles auf normal zurücksetzen',()=>{save.adm={...NORMAL};store();settings()},1);
+    const info=document.createElement('p');info.textContent=Object.keys(NORMAL).some(k_=>save.adm[k_]!==NORMAL[k_])?'⚠️ Test-Werte aktiv: Läufe zählen nicht für die Rangliste.':'✅ Normale Werte: Läufe zählen.';$('list').append(info);
     const q=document.createElement('p');q.textContent='Lade Spielerzahlen …';$('list').append(q);online().then(t=>{q.textContent=t;q.style.whiteSpace='pre-line'})}
   resetButton();
   btn('Zurück',()=>menu('Wähle ein Level'),1);
@@ -804,7 +818,7 @@ addEventListener('visibilitychange',()=>{if(document.hidden)keep()});
 // Rekord aus dem Online-Speicher zurückholen, falls das Gerät ihn vergessen hat
 net.then(async n=>{if(!n)return;try{
   const q=await n.db.doc('lava/'+n.uid).get();if(!q.exists)return;
-  const d=q.data();if(d.m>save.best)save.best=d.m;
+  const d=q.data();if(d.m>save.best&&!wiped)save.best=d.m;
   if(!save.name){save.name=d.name;save.online=1}
   store();if(!playing)menu('Willkommen zurück, '+save.name+'!');
 }catch(e){}});
@@ -1200,7 +1214,7 @@ setInterval(()=>{
 // Admin-Menü
 const panel_=document.createElement('div');panel_.className='admin';
 panel_.innerHTML='<button data-a="open">🛠️ Admin</button><div hidden><h3>Events (nochmal tippen = aus)</h3><section>'+EVENTS.map(([id,n])=>'<button data-e="'+id+'">'+n+'</button>').join('')+
-'</section><h3>Skin spawnen</h3><select aria-label="Skin">'+Object.keys(ITEMS).map(id=>'<option value="'+id+'">'+SLOTS[ITEMS[id].slot]+' – '+ITEMS[id].name+'</option>').join('')+'</select><button data-a="skin">🎁 Spawnen</button>'+
+'</section><h3>Skin spawnen</h3><select aria-label="Skin">'+Object.keys(SLOTS).map(slot=>'<optgroup label="'+SLOTS[slot]+'">'+Object.keys(ITEMS).filter(id=>ITEMS[id].slot===slot).sort((a,b)=>ITEMS[a].name.localeCompare(ITEMS[b].name,'de')).map(id=>'<option value="'+id+'">'+ITEMS[id].name+'</option>').join('')+'</optgroup>').join('')+'</select><button data-a="skin">🎁 Spawnen</button>'+
 '<h3>Nachricht an alle</h3><input class="msg" maxlength="120" placeholder="Deine Nachricht" aria-label="Nachricht"><button data-a="send">📢 Senden</button><h3>Spieler online</h3><p class="count"></p>'+
 '<h3>Dias spawnen</h3><input type="number" min="1" max="100" value="5" aria-label="Anzahl Dias"><button data-a="dia">💎 Spawnen</button></div>';
 panel_.onclick=e=>{const d=e.target?.dataset||{},sheet=panel_.querySelector('div');
@@ -1225,8 +1239,11 @@ async function servers(){
     if(!Object.keys(list).length)row(box,'Füge unter 👫 Freunde Leute hinzu, um zusammen zu spielen.');
   }catch(e){if(box.isConnected)row(box,'Keine Verbindung.')}
 }
+var wiped=false,NORMAL={lives:0,speed:1,jump:1,god:false,fly:false,magnet:false,noenemy:false,lava:1},tainted=false;
 var cheat=()=>admin()&&!race&&!(mp&&!openW);
-save.adm={lives:9,speed:1,jump:1,god:false,fly:false,magnet:false,noenemy:false,lava:1,...save.adm};
+save.adm={...NORMAL,...save.adm};
+// Einmalig: bisherige Admin-Rekorde entstanden mit Test-Werten und werden gelöscht
+if(admin()&&!save.clean){save.clean=1;save.best=0;save.adm={...NORMAL};store();wiped=true;net.then(n=>n&&n.db.doc('lava/'+n.uid).get().then(q=>{if(q.exists)return n.db.doc('lava/'+n.uid).set({name:save.name,m:0})})).catch(()=>{})}
 // Alte Kanonen-Käufe erstatten
 for(const [id,price] of [['cannon',200],['rapid',120]])if(save.own[id]){save.money+=price;delete save.own[id];store()}
 // Wer ist online und wo? Jeder meldet sich alle 10 s; Admin-Nachrichten kommen über raeume/MSG
