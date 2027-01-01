@@ -601,7 +601,7 @@ function preview(id){
   v.style.cssText='flex:none;width:60px;height:50px;min-height:50px;max-width:none;align-self:center;margin-right:8px';
   const g=v.getContext?.('2d');if(!g)return v;const main=x;x=g;g.setTransform(2,0,0,2,0,0);
   if(sk.slot==='map'||sk.slot==='lmap'){const C=sk.col;R(0,0,60,50,C[0]);R(0,16,60,20,C[1]);dot(14,38,13,C[2]);dot(44,38,16,C[3]);R(0,38,60,12,C[4]);R(0,38,60,4,C[5])}
-  else{x.translate(18,16);if(sk.slot==='foe'){R(0,4,24,20,sk.col);dot(7,12,4,'#fff');dot(17,12,4,'#fff');dot(7,13,2,'#000');dot(17,13,2,'#000');if(sk.hat){x.translate(1,4);hat(sk.hat)}}else figure(sk.slot==='lim'?save.char:+sk.slot.slice(1),id)}
+  else{x.translate(18,16);if(sk.slot==='foe'){R(0,4,24,20,sk.col);dot(7,12,4,'#fff');dot(17,12,4,'#fff');dot(7,13,2,'#000');dot(17,13,2,'#000');if(sk.hat){x.translate(1,4);hat(sk.hat)}}else figure(sk.slot==='lim'?(limChar??save.char):+sk.slot.slice(1),id)}
   x=main;return v;
 }
 function card(box,id,label,fn,off){
@@ -622,10 +622,12 @@ function locker(){
   const box=panel('🎒 Spind');save.items=save.items||{};save.wear=save.wear||{};
   const tabs=document.createElement('div');tabs.className='tabs';box.append(tabs);
   for(const slot in SLOTS){const b=document.createElement('button');b.textContent=SLOTS[slot];if(slot===tab)b.className='on';b.onclick=()=>{tab=slot;locker()};tabs.append(b)}
-  const ids=Object.keys(ITEMS).filter(id=>ITEMS[id].slot===tab),have=ids.filter(id=>save.items[id]).sort((a,b)=>(save.wear[tab]===b)-(save.wear[tab]===a)||ITEMS[b].price-ITEMS[a].price);
+  // Limited-Skins stehen zusätzlich bei jedem Charakter
+  limChar=tab[0]==='c'?+tab.slice(1):null;const key=tab==='lim'?'c'+save.char:tab;
+  const ids=Object.keys(ITEMS).filter(id=>ITEMS[id].slot===tab||tab[0]==='c'&&ITEMS[id].slot==='lim'),have=ids.filter(id=>save.items[id]).sort((a,b)=>(save.wear[key]===b)-(save.wear[key]===a)||(ITEMS[b].slot==='lim')-(ITEMS[a].slot==='lim')||ITEMS[b].price-ITEMS[a].price);
   row(box,have.length+' von '+ids.length+' Skins in '+SLOTS[tab]);
   const grid=document.createElement('div');grid.className='locker';box.append(grid);
-  for(const id of have){const on=save.wear[tab]===id;card(grid,id,ITEMS[id].name+'\n'+(on?'✓ An':'Anziehen'),()=>{save.wear[tab]=on?'':id;store();locker()});if(on)grid.lastChild.className='on'}
+  for(const id of have){const on=save.wear[key]===id;card(grid,id,ITEMS[id].name+'\n'+(on?'✓ An':'Anziehen'),()=>{save.wear[key]=on?'':id;store();locker()});if(on)grid.lastChild.className='on'}
   btn('🛒 Zum Item-Shop',itemShop,1);btn('Zurück',()=>menu('Wähle aus'),1);
 }
 // ---- Schöne Skins: Kontur, Schattierung, Muster (einmal gezeichnet und gemerkt) + Effekte ----
@@ -1761,7 +1763,10 @@ ITEMS.lim2={slot:'lim',name:'💠 Kristallritter',price:0,col:'#7fe8ff',hat:'hor
 ITEMS.lim3={slot:'lim',name:'⛄ Schneegeist',price:0,col:'#eef6ff',hat:'topper',from:1e9};
 SLOTS.lim='🏆 Limited';
 // Ein Limited-Skin passt auf jeden Charakter und geht vor
-const look=()=>worn('lim')||worn('c'+save.char)||'';
+const look=()=>worn('c'+save.char)||'';
+let limChar=null;
+// früher angezogene Limited-Skins auf den gewählten Charakter übernehmen
+if(save.wear?.lim){save.wear['c'+save.char]=save.wear.lim;delete save.wear.lim;store()}
 function startFrost(){if(!frostOpen())return frostMenu();start(0,1);frost=true;ice=[];save.frost=save.frost||0}
 function frostStep(){
   // Eiszapfen fallen, erst wackeln sie kurz
