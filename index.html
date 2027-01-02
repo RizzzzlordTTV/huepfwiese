@@ -1791,9 +1791,9 @@ async function daily(){
     row(box,'Heute: '+String(m.name).slice(0,20)+' von '+String(m.by).slice(0,12));row(box,'▶ Gegen Bots spielen',()=>raceBots(m.map,5));
   }catch(e){if(box.isConnected)row(box,'Keine Verbindung.')}
 }
-// ---- LIMITED: Die Unendliche Lawine, bis einschließlich 10. Januar 2027 ----
+// ---- LIMITED: Die Unendliche Lawine, bis einschließlich 9. Januar 2027, Preise ab dem 10. ----
 var frost=false,ice=[];
-const FROST_END=new Date(2027,0,11),frostOpen=()=>new Date()<FROST_END;
+const FROST_END=new Date(2027,0,10),frostOpen=()=>new Date()<FROST_END;
 const PRIZES=[[1500,60,'lim1'],[900,35,'lim2'],[500,20,'lim3']];
 ITEMS.lim1={slot:'lim',ch:11,name:'👑 Frostkaiser-Drache',price:0,col:'#6fd0ff',from:1e9};
 ITEMS.lim2={slot:'lim',ch:3,name:'💠 Kristallfrosch',price:0,col:'#3fe0d0',from:1e9};
@@ -1877,16 +1877,16 @@ async function frostPrize(){
   if(window.claude||frostOpen()||save.frostPaid||!save.frost)return;
   try{const uid=(await net).uid,n=ranking(await fb('raeume/EVENT_SCORES')).findIndex(([id])=>id===uid);
     if(save.frostPaid)return;save.frostPaid=1;
-    if(n>=0&&n<3){const [coins_,gems,id]=PRIZES[n];save.money+=coins_;save.gems+=gems;save.items=save.items||{};save.items[id]=1;save.chars[ITEMS[id].ch]=1;burst('item','Platz '+(n+1)+'! +'+coins_+' Münzen, +'+gems+' 💎, '+ITEMS[id].name,id)}
+    if(n>=0&&n<3){const [coins_,gems,id]=PRIZES[n];save.money+=coins_;save.gems+=gems;save.items=save.items||{};const won_=PRIZES.slice(n).map(q=>q[2]);for(const i of won_){save.items[i]=1;save.chars[ITEMS[i].ch]=1}burst('item','Platz '+(n+1)+'! +'+coins_+' Münzen, +'+gems+' 💎, '+won_.map(i=>ITEMS[i].name).join(', '),id)}
     store();
   }catch(e){}
 }
 async function frostMenu(){
   const box=panel('❄️ Die Unendliche Lawine');const days=Math.ceil((FROST_END-new Date())/864e5);
-  row(box,frostOpen()?'⏳ LIMITED · noch '+days+(days>1?' Tage':' Tag')+' (bis 10. Januar)':'Das Event ist vorbei.');
+  row(box,frostOpen()?'⏳ LIMITED · noch '+days+(days>1?' Tage':' Tag')+' (bis 9. Januar)':'Das Event ist vorbei.');
   if(frostOpen()){btn('▶ Spielen (Rekord '+(save.frost||0)+' m)',startFrost,1);btn('👥 Multiplayer',()=>{newRoom={mode:'frost'};mpMenu('❄️ Lawinen-Rennen: Raum erstellen oder beitreten')},1)}
-  row(box,'Preise nach dem 10. Januar:');
-  PRIZES.forEach(([c_,g,id],i)=>card(box,id,['🥇','🥈','🥉'][i]+' '+ITEMS[id].name+'\n'+c_+' Münzen + '+g+' 💎'));
+  row(box,'Preise ab dem 10. Januar:');
+  PRIZES.forEach(([c_,g,id],i)=>card(box,id,['🥇','🥈','🥉'][i]+' '+PRIZES.slice(i).map(q=>ITEMS[q[2]].name).join('\n')+'\n'+c_+' Münzen + '+g+' 💎'));
   const list=document.createElement('div');list.style.cssText='grid-column:1/-1;display:grid;gap:8px';$('list').append(list);
   btn('Zurück',()=>menu('Wähle aus'),1);
   if(window.claude)return row(list,'Die Event-Rangliste gibt es nur auf deiner eigenen Website.');
