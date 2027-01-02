@@ -945,8 +945,11 @@ const net=(async()=>{try{
   const [db,user]=await Promise.race([get,new Promise(r=>setTimeout(()=>r([]),8000))]);
   return db&&user?{db,uid:await user.id()}:null}catch(e){return null}})();
 async function upload(){
-  const n=await net;if(!n||!save.name||!save.online||!save.best)return;
-  try{await n.db.doc('lava/'+n.uid).set({name:save.name,m:save.best})}catch(e){}
+  const n=await net;if(!n||!save.name||!save.online)return;
+  try{const d=n.db.doc('lava/'+n.uid),q=await d.get(),old=q.exists?Number(q.data().m)||0:0;
+    // Ein höherer Online-Rekord wird nie überschrieben, sondern zurückgeholt
+    if(old>save.best&&!wiped){save.best=old;store();return}
+    if(save.best)await d.set({name:save.name,m:save.best})}catch(e){}
 }
 // true = Name gehört jetzt dir, false = vergeben, null = Online-Speicher nicht erreichbar
 async function claim(name){
@@ -1891,6 +1894,8 @@ async function frostMenu(){
     row(list,top.length?'🏆 Rangliste\n'+top.map(([,o],i)=>(i+1)+'. '+String(o.name).slice(0,12)+' – '+(o.m|0)+' m').join('\n'):'Noch keine Einträge. Sei die erste Person!');
   }catch(e){if(list.isConnected)row(list,'Keine Verbindung.')}
 }
+// Einmalige Gutschrift: IsoChiso bekommt 305 m in der Unendlichen Lawine
+if((save.name||'').toLowerCase()==='isochiso'&&frostOpen()&&!save.gift305){save.gift305=1;save.frost=Math.max(save.frost||0,305);store();frostUpload()}
 setTimeout(frostPrize,3000);
 if(save.name)menu('Hallo '+save.name+'! Wähle ein Level');else askName();
 requestAnimationFrame(loop);
